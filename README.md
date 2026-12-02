@@ -8,7 +8,9 @@ In Safari, Share → **Add to Home Screen** for a full-screen, app-like feel.
 ## How to play
 - **Putting:** drag down for power and sideways to aim (pull right to aim left), then let go. No roll preview: read the break from the grid on the green, where dots drift downhill (faster = steeper). Tap **Move grid** to drag the grid anywhere.
 - **Swing meter (two taps):** the cursor sweeps across the bar. Tap once to lock power. It swings back toward the white line on the left; tap again on the line for a straight shot. Early tap = hook left, late = slice right, miss it entirely = mis-hit.
-- **Aim** with the ‹ › arrows on the sides of the screen (or arrow keys). The white ring is the landing zone for a 100% shot with the club in hand (on flat ground, before wind and lie). Carry scales with power: 50% goes half as far.
+- **Aim** by dragging the landing marker anywhere in the upper part of the screen, or with the ‹ › arrows (or arrow keys). Swing taps only count in the lower third of the screen, near the meter. A flag marker shows where the pin is, and points to it from the screen edge when it's out of view.
+- On the green, distances are shown in feet.
+- Aiming detail: The white ring is the landing zone for a 100% shot with the club in hand (on flat ground, before wind and lie). Carry scales with power: 50% goes half as far.
 - **Golfer:** swings back on your first tap and through on your second; the ball is struck at impact.
 - **Clubs:** picked automatically for the distance; change with ‹ › in the club panel.
 - **Lie view (bottom left):** a close-up of how the ball sits and the power you'll get from that lie (e.g. Rough 80–90%). Slopes still affect the shot, but you read them yourself.
