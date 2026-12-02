@@ -11,7 +11,9 @@ In Safari, Share → **Add to Home Screen** for a full-screen, app-like feel.
 - **Aim** with the ‹ › arrows on the sides of the screen (or arrow keys). The white ring is the landing zone for a 100% shot with the club in hand (on flat ground, before wind and lie). Carry scales with power: 50% goes half as far.
 - **Golfer:** swings back on your first tap and through on your second; the ball is struck at impact.
 - **Clubs:** picked automatically for the distance; change with ‹ › in the club panel.
-- **Lie view (bottom left):** a close-up of how the ball sits, the power you'll get from that lie (e.g. Rough 80–90%), and the slope (uphill/downhill, ball above or below your feet). Adjust your club, power and aim to compensate.
+- **Lie view (bottom left):** a close-up of how the ball sits and the power you'll get from that lie (e.g. Rough 80–90%). Slopes still affect the shot, but you read them yourself.
+- **Spin:** drag the red dot on the ball next to the lie view. Low on the ball = backspin (higher flight, checks or spins back), high = topspin (lower, runs out), left/right = draw/fade. Double-tap to re-centre. Resets each shot.
+- **Distance card:** live yardage and height while the ball flies; shows carry once it lands.
 - **Wind** is shown top right; the arrow points the way it blows relative to your view.
 - **Flyover** zooms out to show the rest of the hole.
 
@@ -22,4 +24,4 @@ In Safari, Share → **Add to Home Screen** for a full-screen, app-like feel.
 
 ## Tech
 Plain HTML + [three.js r128](https://threejs.org) (bundled in `vendor/`, MIT licence). No build step.
-Moody purple dusk sky (custom shader) with sunset-lit clouds, physically based lighting with image-based light from the sky, ACES tone mapping, 3D grass around the ball, procedural textures (no image assets).
+Blue daytime sky (custom shader) with a high sun, physically based lighting with image-based light from the sky, ACES tone mapping, 3D grass around the ball, procedural textures (no image assets).

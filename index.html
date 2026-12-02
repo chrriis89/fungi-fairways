@@ -40,11 +40,18 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 .aim:active,#club button:active,#fly:active,#gridBtn:active{transform:scale(.94)}
 #bottom{position:fixed;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 10px);display:flex;justify-content:space-between;align-items:flex-end;gap:8px;pointer-events:none}
 #lie{display:flex;align-items:center;gap:10px;padding:6px 12px 6px 6px;border-radius:50px 18px 18px 50px}
-#lieCv{width:78px;height:78px;flex:none;border-radius:50%}
-#lie div{display:flex;flex-direction:column;gap:1px;max-width:150px}
+#lieCv{width:66px;height:66px;flex:none;border-radius:50%}
+#lie div{display:flex;flex-direction:column;gap:1px;max-width:110px}
 #lieName{font-size:17px;font-weight:700}
 #liePow{font-size:14px;color:var(--lime)}
-#lieSlope{font-size:13px;font-weight:500;opacity:.9}
+#spin{pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 6px 4px;touch-action:none;margin-right:auto}
+#spin.off{opacity:.4}
+#spinCv{width:66px;height:66px;border-radius:50%;touch-action:none;cursor:grab}
+#spin small{font-size:13px;white-space:nowrap}
+#dist{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 62px);transform:translateX(-50%);text-align:center;padding:6px 16px;pointer-events:none}
+#dist b{font-size:30px;color:#fff;font-variant-numeric:tabular-nums}
+#dist span{font-size:16px}
+#dist small{font-variant-numeric:tabular-nums}
 #club{pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px}
 #club b{font-size:16px;white-space:nowrap}
 #club small{margin-top:-4px;white-space:nowrap}
@@ -72,7 +79,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 .card p{margin:0 0 20px;font-size:18px;font-weight:500}
 .card button{font-size:18px;font-weight:700;color:#fff;background:var(--red);border:0;border-radius:999px;padding:14px 28px;min-height:48px;box-shadow:0 4px 0 #9c2018}
 .card button:active{transform:translateY(3px);box-shadow:0 1px 0 #9c2018}
-@media (max-width:380px){#lie div{max-width:118px}#lieCv{width:66px;height:66px}}
+@media (max-width:380px){#lie div{max-width:92px}#lieCv,#spinCv{width:58px;height:58px}#lieName{font-size:15px}}
 </style>
 </head>
 <body>
@@ -92,9 +99,11 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
   <div id="meter"><div class="fill"></div><div class="tick" style="left:29%"></div><div class="tick" style="left:50%"></div><div class="tick" style="left:71%"></div><div class="zone"></div><div class="full"></div><div class="lock" hidden></div><div class="cur"></div></div>
 </div>
 <div id="bottom">
-  <div id="lie" class="chip"><canvas id="lieCv" width="160" height="160"></canvas><div><span id="lieName">Tee box</span><span id="liePow">Power 100%</span><span id="lieSlope">Flat lie</span></div></div>
+  <div id="lie" class="chip"><canvas id="lieCv" width="160" height="160"></canvas><div><span id="lieName">Tee box</span><span id="liePow">Power 100%</span></div></div>
+  <div id="spin" class="chip"><canvas id="spinCv" width="136" height="136"></canvas><small id="spinTxt">Spin</small></div>
   <div id="club" class="chip"><b id="clubName">Driver</b><small id="clubCarry">250 yd carry</small><div class="row"><button id="clubPrev" type="button" aria-label="Previous club">‹</button><button id="clubNext" type="button" aria-label="Next club">›</button></div></div>
 </div>
+<div id="dist" class="chip" hidden><b id="distNum">0</b><span> yd</span><small id="distSub">Height 0 yd</small></div>
 <div id="toast"></div>
 <div id="done" hidden><div class="card"><h1 id="doneTitle">Par!</h1><p id="doneText">4 strokes on a par 4</p><button id="again" type="button">Play again</button></div></div>
 <div id="loading">Growing mushrooms…</div>
@@ -128,7 +137,7 @@ const SURF = {
   tee:     { name: 'Tee box',    pow: [1, 1],     spin: 1,   e: .3, f: .3, R: 3.2, grip: .7,  blade: .03, sink: .004, col: '#5d8d37' },
   fairway: { name: 'Fairway',    pow: [.97, 1],   spin: 1,   e: .3, f: .3, R: 3.2, grip: .7,  blade: .035, sink: .008, col: '#5a8934' },
   fringe:  { name: 'Fringe',     pow: [.94, .98], spin: .9,  e: .28, f: .35, R: 3.6, grip: .8,  blade: .05, sink: .012, col: '#55843a' },
-  green:   { name: 'Green',      pow: [1, 1],     spin: 1,   e: .28, f: .2,  R: 1.0, grip: 1,   blade: 0,   sink: .002, col: '#5f9440' },
+  green:   { name: 'Green',      pow: [1, 1],     spin: 1,   e: .16, f: .45, R: 1.5, grip: 1.2,   blade: 0,   sink: .002, col: '#5f9440' },
   rough:   { name: 'Rough',      pow: [.8, .9],   spin: .6,  e: .2,  f: .55, R: 6.5, grip: .3,  blade: .11, sink: .024, col: '#4a742f' },
   deep:    { name: 'Deep rough', pow: [.6, .75],  spin: .35, e: .12, f: .7,  R: 11,  grip: .15, blade: .2,  sink: .036, col: '#3f6529' },
   sand:    { name: 'Bunker',     pow: [.55, .7],  spin: .5,  e: .05, f: .85, R: 14,  grip: .2,  blade: 0,   sink: .02,  col: '#d6c49b' },
@@ -244,14 +253,14 @@ const renderer = new T.WebGLRenderer({ canvas: glc, antialias: true, powerPrefer
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(pixelRatio);
 renderer.outputEncoding = T.sRGBEncoding;
-renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.78;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
 const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(50, 1, 0.03, 4000);
-const SUN = new T.Vector3(-0.62, 0.17, -0.78).normalize();   // sun just above the horizon, front-left of the tee
-const HAZE = lin('#5b3c62');
+const SUN = new T.Vector3(-0.38, 0.82, -0.43).normalize();   // high afternoon sun, front-left of the tee
+const HAZE = lin('#b7cde0');
 const skyMat = new T.ShaderMaterial({
-  uniforms: { sunDir: { value: SUN }, zenith: { value: lin('#0e0820') }, mid: { value: lin('#2f1a4a') }, horizon: { value: lin('#6e3f66') }, glow: { value: lin('#ff7a36') }, core: { value: lin('#ffe6a8') } },
+  uniforms: { sunDir: { value: SUN }, zenith: { value: lin('#1d5cc4') }, mid: { value: lin('#4f8fde') }, horizon: { value: lin('#bfd8ec') }, glow: { value: lin('#fff3d8') }, core: { value: lin('#ffffff') } },
   vertexShader: 'varying vec3 vDir; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vDir = wp.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * wp; }',
   fragmentShader: `uniform vec3 sunDir; uniform vec3 zenith; uniform vec3 mid; uniform vec3 horizon; uniform vec3 glow; uniform vec3 core; varying vec3 vDir;
     void main() {
@@ -270,14 +279,14 @@ const skyMat = new T.ShaderMaterial({
 });
 const sky = new T.Mesh(new T.SphereGeometry(1, 48, 24), skyMat);
 sky.scale.setScalar(3000); sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
-scene.fog = new T.FogExp2(HAZE, 0.0019);
+scene.fog = new T.FogExp2(HAZE, 0.0012);
 { // image-based lighting from the dusk sky
   const pm = new T.PMREMGenerator(renderer), sc = new T.Scene(), s2 = new T.Mesh(new T.SphereGeometry(1, 32, 16), skyMat);
   s2.scale.setScalar(40); sc.add(s2);
   scene.environment = pm.fromScene(sc, 0, 0.1, 100).texture; pm.dispose();
 }
-scene.add(new T.HemisphereLight(lin('#9a7cc8'), lin('#4a3d26'), 0.9));
-const sun = new T.DirectionalLight(lin('#ffad62'), 3.6);
+scene.add(new T.HemisphereLight(lin('#c4dcff'), lin('#4f5f34'), 0.55));
+const sun = new T.DirectionalLight(lin('#fff3e2'), 3.0);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 500 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
@@ -285,7 +294,7 @@ scene.add(sun, sun.target);
 
 // soft glowing textures for sun halo, clouds and spores
 const glowTex = canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,240,215,.55)'); gr.addColorStop(1, 'rgba(255,220,190,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }, false);
-const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: lin('#ffb46e'), blending: T.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: .9 }));
+const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: lin('#fff6e6'), blending: T.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: .9 }));
 halo.scale.setScalar(900); scene.add(halo);
 const cloudTexes = [0, 1, 2].map(() => canvasTex(256, 128, (g) => {
   for (let i = 0; i < 120; i++) {
@@ -295,7 +304,7 @@ const cloudTexes = [0, 1, 2].map(() => canvasTex(256, 128, (g) => {
   }
   g.globalCompositeOperation = 'source-atop';   // dusky purple tops, glowing undersides
   const gr = g.createLinearGradient(0, 24, 0, 104);
-  gr.addColorStop(0, 'rgba(60,32,82,.9)'); gr.addColorStop(.5, 'rgba(190,110,130,.45)'); gr.addColorStop(1, 'rgba(255,245,210,0)');
+  gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.6, 'rgba(200,210,225,.25)'); gr.addColorStop(1, 'rgba(150,165,185,.55)');
   g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
 }));
 const clouds = new T.Group(); scene.add(clouds);
@@ -304,9 +313,9 @@ const clouds = new T.Group(); scene.add(clouds);
   for (let i = 0; i < 54; i++) {
     const toward = rnd() < .65, base = Math.atan2(sunFlat.z, sunFlat.x);
     const a = toward ? base + (rnd() - .5) * 2.4 : rr(0, 6.283);
-    const el = rr(1.2, 17) * DEG, d = rr(1300, 1800);
+    const el = rr(2, 22) * DEG, d = rr(1300, 1800);
     const dir = new T.Vector3(Math.cos(a), 0, Math.sin(a)), near = Math.max(0, dir.dot(sunFlat));
-    const c = new T.Color().copy(lin('#b8587e')).lerp(lin('#ff8a3c'), Math.min(1, near * 1.4)).lerp(lin('#ffd768'), near ** 6);
+    const c = new T.Color().copy(lin('#e8eef6')).lerp(lin('#ffffff'), near);
     const sp = new T.Sprite(new T.SpriteMaterial({ map: cloudTexes[i % 3], color: c, depthWrite: false, fog: false, transparent: true, opacity: rr(.75, 1) }));
     sp.position.set(dir.x * d, Math.tan(el) * d, dir.z * d); sp.scale.set(rr(450, 1300), rr(80, 240), 1); clouds.add(sp);
   }
@@ -314,7 +323,7 @@ const clouds = new T.Group(); scene.add(clouds);
 const SPORES = 360, sporePos = new Float32Array(SPORES * 3), sporeSeed = [];
 for (let i = 0; i < SPORES; i++) sporeSeed.push([rr(0, 60), rr(0, 18), rr(0, 60), rr(.2, .6), rr(0, 6)]);
 const sporeGeo = new T.BufferGeometry(); sporeGeo.setAttribute('position', new T.BufferAttribute(sporePos, 3));
-const spores = new T.Points(sporeGeo, new T.PointsMaterial({ map: glowTex, size: .16, color: lin('#ffc98a'), blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .85 }));
+const spores = new T.Points(sporeGeo, new T.PointsMaterial({ map: glowTex, size: .16, color: lin('#fff4dc'), blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .85 }));
 spores.frustumCulled = false; scene.add(spores);
 
 // ================= ground =================
@@ -612,32 +621,38 @@ const GM = { skin: gmat('#b98466', .6), shirt: gmat('#e8e4dc', .85), sleeve: gma
   glove: gmat('#f7f7f5', .7), belt: gmat('#15151a', .4), shaft: gmat('#d0d4da', .22, .95), grip: gmat('#1b1b1e', .8), iron: gmat('#9aa0a8', .25, .9), wood: gmat('#16171b', .3, .5) };
 const golfer = new T.Group(), spine = new T.Group(), torso = new T.Group(), headG = new T.Group();
 scene.add(golfer);
-const UNIT = new T.CylinderGeometry(1, 1, 1, 14); UNIT.translate(0, .5, 0);
-const SPH = new T.SphereGeometry(1, 20, 14);
+const UNIT = new T.CylinderGeometry(1, 1, 1, 28, 1, true); UNIT.translate(0, .5, 0);
+const TAPER = new T.CylinderGeometry(.82, 1, 1, 28, 1, true); TAPER.translate(0, .5, 0);
+const SPH = new T.SphereGeometry(1, 36, 24);
 const v3 = (x, y, z) => new T.Vector3(x, y, z), V3X = v3(1, 0, 0);
 function piece(geo, mat, parent, pos, scl) { const m = new T.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; if (pos) m.position.copy(pos); if (scl) m.scale.copy(scl); parent.add(m); return m; }
 const LA = new T.Vector3(), LB = new T.Vector3();
 function limb(mesh, a, b, r) { LA.subVectors(b, a); const l = LA.length() || 1e-4; mesh.position.copy(a); mesh.quaternion.setFromUnitVectors(UP, LA.multiplyScalar(1 / l)); mesh.scale.set(r, l, r); }
 for (const sx of [-1, 1]) {
   const hip = v3(sx * .1, .97, -.05), knee = v3(sx * .15, .53, .07), ankle = v3(sx * .21, .08, .01);
-  limb(piece(UNIT, GM.pants, golfer), hip, knee, .075);
-  limb(piece(UNIT, GM.pants, golfer), knee, ankle, .058);
+  limb(piece(TAPER, GM.pants, golfer), hip, knee, .08);
+  limb(piece(TAPER, GM.pants, golfer), knee, ankle, .062);
+  piece(SPH, GM.pants, golfer, hip, v3(.08, .08, .08));
+  piece(SPH, GM.skin, golfer, ankle, v3(.04, .045, .04));
   piece(SPH, GM.pants, golfer, knee, v3(.066, .066, .066));
-  const shoe = piece(new T.BoxGeometry(.11, .07, .29), GM.shoe, golfer, v3(sx * .22, .035, .06)); shoe.rotation.y = sx * .25;
+  const shoe = piece(SPH, GM.shoe, golfer, v3(sx * .22, .04, .06), v3(.055, .042, .145)); shoe.rotation.y = sx * .25;
 }
 piece(SPH, GM.pants, golfer, v3(0, .98, -.05), v3(.17, .12, .12));
 piece(UNIT, GM.belt, golfer, v3(0, 1.0, -.05), v3(.163, .035, .12));
 spine.position.set(0, 1.0, -.05); spine.rotation.x = .5; golfer.add(spine); spine.add(torso);
 piece(SPH, GM.shirt, torso, v3(0, .17, 0), v3(.155, .2, .115));
 piece(SPH, GM.shirt, torso, v3(0, .38, 0), v3(.2, .2, .125));
-for (const sx of [-1, 1]) piece(SPH, GM.shirt, torso, v3(sx * .18, .48, 0), v3(.075, .075, .075));
+for (const sx of [-1, 1]) piece(SPH, GM.sleeve, torso, v3(sx * .18, .48, 0), v3(.08, .08, .08));
+piece(SPH, GM.shirt, torso, v3(0, .46, 0), v3(.2, .09, .12));
 piece(UNIT, GM.skin, spine, v3(0, .54, .02), v3(.048, .12, .048));
+piece(SPH, GM.shirt, spine, v3(0, .53, .0), v3(.11, .05, .09));
 headG.position.set(0, .73, .05); headG.rotation.x = .45; spine.add(headG);
 piece(SPH, GM.skin, headG, v3(0, 0, 0), v3(.092, .11, .1));
 piece(SPH, GM.skin, headG, v3(0, -.01, .088), v3(.02, .03, .022));
 piece(new T.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), GM.cap, headG, v3(0, .03, -.005), v3(.1, .085, .107));
 piece(new T.CylinderGeometry(1, 1, 1, 20, 1, false, -Math.PI / 2, Math.PI), GM.cap, headG, v3(0, .035, .06), v3(.095, .008, .09));
-const arms = [0, 1, 2, 3].map(i => piece(UNIT, i % 2 ? GM.skin : GM.sleeve, golfer));
+const arms = [0, 1, 2, 3].map(i => piece(TAPER, i % 2 ? GM.skin : GM.sleeve, golfer));
+const elbows = [0, 1].map(() => piece(SPH, GM.skin, golfer, null, v3(.04, .04, .04)));
 const hands = piece(SPH, GM.glove, golfer, null, v3(.045, .05, .045));
 const shaft = piece(UNIT, GM.shaft, golfer), gripM = piece(UNIT, GM.grip, golfer);
 const HEADS = { wood: piece(SPH, GM.wood, golfer, null, v3(.062, .03, .052)), iron: piece(new T.BoxGeometry(.035, .05, .11), GM.iron, golfer), putter: piece(new T.BoxGeometry(.03, .028, .11), GM.iron, golfer) };
@@ -669,7 +684,7 @@ function poseGolfer() {
     if (d < L1 + L2) { a = (L1 * L1 - L2 * L2 + d * d) / (2 * d); h = Math.sqrt(Math.max(0, L1 * L1 - a * a)); } else a = d * L1 / (L1 + L2);
     POLE.set(i ? .2 : -.3, -1, -.4); POLE.addScaledVector(TV, -POLE.dot(TV)).normalize();
     EL.copy(S).addScaledVector(TV, a).addScaledVector(POLE, h);
-    limb(arms[i * 2], S, EL, .05); limb(arms[i * 2 + 1], EL, HV, .04);
+    limb(arms[i * 2], S, EL, .056); limb(arms[i * 2 + 1], EL, HV, .046); elbows[i].position.copy(EL);
   }
   hands.position.copy(HV);
   EL.copy(HV).addScaledVector(CV, SW.len);
@@ -786,9 +801,50 @@ const PUTTER = CLUBS[CLUBS.length - 1];
 function setPuttRange(d) { PUTTER.carry = clamp(Math.ceil(d * 1.6 / 5) * 5, 10, 45); }
 
 // ================= UI wiring =================
-const ui = { stroke: $('stroke'), toPin: $('toPin'), windTxt: $('windTxt'), windArrow: $('windArrow'), hint: $('hint'), toast: $('toast'), lieName: $('lieName'), liePow: $('liePow'), lieSlope: $('lieSlope'), clubName: $('clubName'), clubCarry: $('clubCarry'), fly: $('fly'),
+const ui = { stroke: $('stroke'), toPin: $('toPin'), windTxt: $('windTxt'), windArrow: $('windArrow'), hint: $('hint'), toast: $('toast'), lieName: $('lieName'), liePow: $('liePow'), clubName: $('clubName'), clubCarry: $('clubCarry'), fly: $('fly'),
   meterWrap: $('meterWrap'), meterEl: $('meter'), meterMsg: $('meterMsg'), meterPct: $('meterPct'), fill: document.querySelector('#meter .fill'), cur: document.querySelector('#meter .cur'), lock: document.querySelector('#meter .lock') };
 ui.gridBtn = $('gridBtn');
+ui.dist = $('dist'); ui.distNum = $('distNum'); ui.distSub = $('distSub');
+const spinCv = $('spinCv'), spinCtx = spinCv.getContext('2d'), spinEl = $('spin'), spinTxt = $('spinTxt');
+const spinDot = { x: 0, y: 0 }; let spinDrag = null, spinTapT = 0;
+function drawSpin() {
+  const c = spinCtx, R = 64, C = 68;
+  c.clearRect(0, 0, 136, 136);
+  const g = c.createRadialGradient(C - 22, C - 24, 6, C, C, R); g.addColorStop(0, '#ffffff'); g.addColorStop(.75, '#e6e8ec'); g.addColorStop(1, '#a9aeb6');
+  c.fillStyle = g; c.beginPath(); c.arc(C, C, R, 0, 7); c.fill();
+  c.save(); c.beginPath(); c.arc(C, C, R, 0, 7); c.clip();
+  for (let y = -R; y <= R; y += 11) for (let x = -R + ((y / 11) & 1) * 5.5; x <= R; x += 11) {   // dimples
+    const d = Math.hypot(x, y) / R; if (d > .97) continue;
+    c.fillStyle = `rgba(120,128,140,${.16 + d * .2})`; c.beginPath(); c.ellipse(C + x, C + y, 3.4 * (1 - d * .45), 3.4, Math.atan2(y, x), 0, 7); c.fill();
+  }
+  c.restore();
+  c.strokeStyle = 'rgba(40,40,60,.25)'; c.lineWidth = 1.5;
+  c.beginPath(); c.moveTo(C - R, C); c.lineTo(C + R, C); c.moveTo(C, C - R); c.lineTo(C, C + R); c.stroke();
+  const dx = C + spinDot.x * 50, dy = C + spinDot.y * 50;
+  c.fillStyle = '#e0382c'; c.beginPath(); c.arc(dx, dy, 11, 0, 7); c.fill();
+  c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke();
+  const b = spinDot.y, sd = spinDot.x, parts = [];
+  if (Math.abs(b) > .08) parts.push(b > 0 ? 'Back' : 'Top');
+  if (Math.abs(sd) > .08) parts.push(sd < 0 ? 'Draw' : 'Fade');
+  spinTxt.textContent = parts.length ? parts.join(' + ') : 'Spin';
+}
+function setSpinFrom(e) {
+  const r = spinCv.getBoundingClientRect();
+  let x = ((e.clientX - r.left) / r.width * 2 - 1) / .74, y = ((e.clientY - r.top) / r.height * 2 - 1) / .74;
+  const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+  if (Math.hypot(x, y) < .1) x = y = 0;
+  spinDot.x = x; spinDot.y = y; drawSpin();
+}
+const spinLocked = () => state !== 'address' || isPutter() || meter.phase !== 'power';
+spinCv.addEventListener('pointerdown', e => {
+  e.preventDefault(); if (spinLocked()) return;
+  const now = performance.now();
+  if (now - spinTapT < 300) { spinDot.x = spinDot.y = 0; drawSpin(); spinTapT = 0; return; }   // double tap re-centres
+  spinTapT = now; spinDrag = e.pointerId; try { spinCv.setPointerCapture(e.pointerId); } catch (_) {} setSpinFrom(e);
+});
+spinCv.addEventListener('pointermove', e => { if (spinDrag === e.pointerId && !spinLocked()) setSpinFrom(e); });
+for (const ev of ['pointerup', 'pointercancel']) spinCv.addEventListener(ev, () => { spinDrag = null; });
+drawSpin();
 const lieCtx = $('lieCv').getContext('2d');
 let toastT = 0;
 function toast(html, ms = 1500) { ui.toast.innerHTML = html; ui.toast.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => ui.toast.classList.remove('on'), ms); }
@@ -853,11 +909,6 @@ function updateLieUI() {
   const club = CLUBS[clubI], [lo, hi] = powRange(lie, club);
   ui.lieName.textContent = SURF[lie].name;
   ui.liePow.textContent = club.putter ? 'Putting' : lo === hi ? `Power ${Math.round(lo * 100)}%` : `Power ${Math.round(lo * 100)}–${Math.round(hi * 100)}%`;
-  const parts = [], f = Math.round(Math.abs(slope.f)), s = Math.round(Math.abs(slope.s));
-  if (f >= 2) parts.push(slope.f > 0 ? `Uphill ${f}°` : `Downhill ${f}°`);
-  if (s >= 2 && !club.putter) parts.push(slope.s > 0 ? `Ball below feet ${s}°, fades right` : `Ball above feet ${s}°, draws left`);
-  else if (s >= 2) parts.push(slope.s > 0 ? 'Breaks right' : 'Breaks left');
-  ui.lieSlope.textContent = parts.join(' · ') || 'Flat lie';
   drawLieInset();
 }
 function updateClubUI() {
@@ -867,6 +918,7 @@ function updateClubUI() {
   ui.clubCarry.textContent = c.putter ? `Up to ${c.carry} yd` : `${c.carry} yd carry`;
   ui.meterEl.classList.toggle('putt', !!c.putter);
   setGolferClub(c);
+  spinEl.classList.toggle('off', !!c.putter);
   gridMove = false; ui.gridBtn.classList.remove('on'); ui.gridBtn.textContent = 'Move grid';
   resetMeter();
   if (c.putter) defaultGrid();
@@ -877,7 +929,7 @@ function drawLieInset() {
   const r = () => (s = s * 16807 % 2147483647) / 2147483647;
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 160, 160);
   c.save(); c.beginPath(); c.arc(80, 80, 78, 0, 7); c.clip();
-  const sky = c.createLinearGradient(0, 0, 0, 160); sky.addColorStop(0, '#c9b6c8'); sky.addColorStop(1, '#f2d9bd');
+  const sky = c.createLinearGradient(0, 0, 0, 160); sky.addColorStop(0, '#7fb2e6'); sky.addColorStop(1, '#dcecf6');
   c.fillStyle = sky; c.fillRect(0, 0, 160, 160);
   c.translate(80, 108); c.rotate(-clamp(slope.f * 1.6, -25, 25) * DEG);
   const gg = c.createLinearGradient(0, 0, 0, 60); gg.addColorStop(0, S.col); gg.addColorStop(1, '#22301a');
@@ -925,6 +977,7 @@ function prepareAddress() {
   yaw = yawTo(CUP.x, CUP.z);
   clubI = autoClub();
   state = 'address'; swing.phase = 'addr';
+  spinDot.x = spinDot.y = 0; drawSpin(); ui.dist.hidden = true;
   buildGrass(ball.x, ball.z);
   updateClubUI(); updateHUD(); showHintOnce();
 }
@@ -1053,11 +1106,12 @@ function hitShot(p, side, msg, yawOff = 0) {
     const v0 = speedFor(club, p) * mult, la = clamp(club.launch + slope.f * .7, 3, 60) * DEG;
     const [dx, dz] = aimDir(yaw + slope.s * .5 * DEG + side * 2.5 * DEG);
     if (ball.teed) ball.y += TEE_UP;
-    Object.assign(ball, { vx: dx * Math.cos(la) * v0, vy: Math.sin(la) * v0, vz: dz * Math.cos(la) * v0, spin: club.spin * S.spin, side, mode: 'air' });
+    // spin dot: low on the ball = backspin (higher flight, checks or spins back), high = topspin (lower, runs out), left/right = draw/fade
+    Object.assign(ball, { vx: dx * Math.cos(la) * v0, vy: Math.sin(la) * v0, vz: dz * Math.cos(la) * v0, spin: club.spin * S.spin * clamp(1 + .9 * spinDot.y, .1, 1.9), side: side + spinDot.x * .9, back: spinDot.y, mode: 'air' });
     sfx.hit(p);
   }
   if (msg) toast(msg, 1000);
-  ball.teed = false; rollTime = airTime = 0;
+  ball.teed = false; rollTime = airTime = 0; ball.firstBounce = true; ball.carry = null; if (club.putter) ball.back = 0;
   trailN = 0; trailGeo.setDrawRange(0, 0);
   state = 'flight'; ring.visible = false; dots.visible = false;
 }
@@ -1109,7 +1163,13 @@ function settle() {
 function land(s) {
   normalAt(ball.x, ball.z); const S = SURF[s];
   const vn = ball.vx * N.x + ball.vy * N.y + ball.vz * N.z;
-  const brake = (1 - S.f) * (1 - Math.min(.75, .45 * ball.spin * S.grip));
+  let brake = (1 - S.f) * (1 - Math.min(.75, .45 * ball.spin * S.grip));
+  if (ball.firstBounce) {
+    if (ball.back > 0) brake = Math.max(-.3, brake * (1 - 1.9 * ball.back * S.grip));   // backspin bites, can pull the ball back
+    else if (ball.back < 0) brake = Math.min(.92, brake * (1 - 1.3 * ball.back));     // topspin releases forward
+    ball.carry = Math.hypot(ball.x - shotStart.x, ball.z - shotStart.z);
+  }
+  ball.firstBounce = false;
   const tx = (ball.vx - vn * N.x) * brake, ty = (ball.vy - vn * N.y) * brake, tz = (ball.vz - vn * N.z) * brake;
   const nv = -vn * S.e;
   sfx.land(Math.min(1, -vn / 30), s);
@@ -1289,6 +1349,11 @@ function frame(now) {
   flagPivot.rotation.y = -wind.yaw + Math.PI / 2 + Math.sin(now / 900) * .15;
   updatePreview();
   if (state === 'address' || state === 'settle') ui.toPin.textContent = `To pin ${Math.round(toPin())} yd`;
+  if ((state === 'flight' || state === 'settle') && shotStart && !CLUBS[clubI].putter) {
+    ui.dist.hidden = false;
+    ui.distNum.textContent = Math.round(Math.hypot(ball.x - shotStart.x, ball.z - shotStart.z));
+    ui.distSub.textContent = ball.carry == null ? `Height ${Math.max(0, Math.round(ball.y - H(ball.x, ball.z)))} yd` : `Carry ${Math.round(ball.carry)} yd`;
+  } else if (state !== 'flight' && state !== 'settle') ui.dist.hidden = true;
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
