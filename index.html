@@ -33,9 +33,11 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 #wind svg{width:26px;height:26px;fill:#fff8ec}
 #fly{position:fixed;top:calc(env(safe-area-inset-top,0px) + 62px);right:max(10px,env(safe-area-inset-right,0px));background:var(--panel);border:1px solid rgba(255,248,236,.25);border-radius:999px;padding:8px 14px;min-height:40px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .aim{position:fixed;top:44%;width:50px;height:62px;border-radius:18px;border:1px solid rgba(255,248,236,.3);background:var(--panel);font-size:34px;line-height:1;display:grid;place-items:center;padding:0 0 4px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#gridBtn{position:fixed;top:calc(env(safe-area-inset-top,0px) + 62px);left:max(10px,env(safe-area-inset-left,0px));background:var(--panel);border:1px solid rgba(255,248,236,.25);border-radius:999px;padding:8px 14px;min-height:40px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#gridBtn.on{background:#f2d14b;color:#1a1620;border-color:#f2d14b}
 #aimL{left:max(8px,env(safe-area-inset-left,0px))}
 #aimR{right:max(8px,env(safe-area-inset-right,0px))}
-.aim:active,#club button:active,#fly:active{transform:scale(.94)}
+.aim:active,#club button:active,#fly:active,#gridBtn:active{transform:scale(.94)}
 #bottom{position:fixed;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 10px);display:flex;justify-content:space-between;align-items:flex-end;gap:8px;pointer-events:none}
 #lie{display:flex;align-items:center;gap:10px;padding:6px 12px 6px 6px;border-radius:50px 18px 18px 50px}
 #lieCv{width:78px;height:78px;flex:none;border-radius:50%}
@@ -81,6 +83,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
   <div class="chip" id="wind"><svg id="windArrow" viewBox="-12 -12 24 24"><path d="M0 -10 L7 2 L2 0 L2 10 L-2 10 L-2 0 L-7 2Z"/></svg><span id="windTxt">0 mph</span></div>
 </div>
 <button id="fly" type="button">Flyover</button>
+<button id="gridBtn" type="button" hidden>Move grid</button>
 <button id="aimL" class="aim" type="button" aria-label="Aim left">‹</button>
 <button id="aimR" class="aim" type="button" aria-label="Aim right">›</button>
 <div id="hint">Tap once to set power.<br>Tap again on the white line for accuracy. Aim with ‹ ›</div>
@@ -96,11 +99,10 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 <div id="done" hidden><div class="card"><h1 id="doneTitle">Par!</h1><p id="doneText">4 strokes on a par 4</p><button id="again" type="button">Play again</button></div></div>
 <div id="loading">Growing mushrooms…</div>
 <script src="vendor/three.min.js"></script>
-<script src="vendor/Sky.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
-if (!window.THREE || !THREE.Sky) $('loading').textContent = 'Could not load the 3D engine. Check your connection and reload.';
+if (!window.THREE) $('loading').textContent = 'Could not load the 3D engine. Check your connection and reload.';
 else setTimeout(start, 30);
 
 function start() {
@@ -123,24 +125,24 @@ const FW = catmull([[500, 2120], [495, 1850], [450, 1550], [432, 1300], [520, 10
 
 // blade: grass height (yd) for 3D blades; sink: how far the ball settles into the lie (yd)
 const SURF = {
-  tee:     { name: 'Tee box',    pow: [1, 1],     spin: 1,   e: .35, f: .25, R: 1.6, grip: .7,  blade: .03, sink: .004, col: '#5d8d37' },
-  fairway: { name: 'Fairway',    pow: [.97, 1],   spin: 1,   e: .35, f: .25, R: 1.6, grip: .7,  blade: .035, sink: .008, col: '#5a8934' },
-  fringe:  { name: 'Fringe',     pow: [.94, .98], spin: .9,  e: .3,  f: .3,  R: 2.2, grip: .8,  blade: .05, sink: .012, col: '#55843a' },
+  tee:     { name: 'Tee box',    pow: [1, 1],     spin: 1,   e: .3, f: .3, R: 3.2, grip: .7,  blade: .03, sink: .004, col: '#5d8d37' },
+  fairway: { name: 'Fairway',    pow: [.97, 1],   spin: 1,   e: .3, f: .3, R: 3.2, grip: .7,  blade: .035, sink: .008, col: '#5a8934' },
+  fringe:  { name: 'Fringe',     pow: [.94, .98], spin: .9,  e: .28, f: .35, R: 3.6, grip: .8,  blade: .05, sink: .012, col: '#55843a' },
   green:   { name: 'Green',      pow: [1, 1],     spin: 1,   e: .28, f: .2,  R: 1.0, grip: 1,   blade: 0,   sink: .002, col: '#5f9440' },
-  rough:   { name: 'Rough',      pow: [.8, .9],   spin: .6,  e: .2,  f: .5,  R: 4.5, grip: .3,  blade: .11, sink: .024, col: '#4a742f' },
-  deep:    { name: 'Deep rough', pow: [.6, .75],  spin: .35, e: .12, f: .65, R: 8,   grip: .15, blade: .2,  sink: .036, col: '#3f6529' },
+  rough:   { name: 'Rough',      pow: [.8, .9],   spin: .6,  e: .2,  f: .55, R: 6.5, grip: .3,  blade: .11, sink: .024, col: '#4a742f' },
+  deep:    { name: 'Deep rough', pow: [.6, .75],  spin: .35, e: .12, f: .7,  R: 11,  grip: .15, blade: .2,  sink: .036, col: '#3f6529' },
   sand:    { name: 'Bunker',     pow: [.55, .7],  spin: .5,  e: .05, f: .85, R: 14,  grip: .2,  blade: 0,   sink: .02,  col: '#d6c49b' },
   water:   { name: 'Water' }, ob: { name: 'Out of bounds' },
 };
 const CLUBS = [
-  { name: 'Driver', carry: 250, launch: 12, spin: .45 },
-  { name: '3 Wood', carry: 220, launch: 14, spin: .55 },
-  { name: '5 Iron', carry: 185, launch: 18, spin: .7 },
-  { name: '7 Iron', carry: 160, launch: 22, spin: .8 },
-  { name: '9 Iron', carry: 135, launch: 28, spin: .9 },
-  { name: 'P Wedge', carry: 110, launch: 33, spin: 1, wedge: 1 },
-  { name: 'S Wedge', carry: 80, launch: 42, spin: 1.1, wedge: 1 },
-  { name: 'Putter', carry: 30, putter: 1 },
+  { name: 'Driver', carry: 250, launch: 12, spin: .45, len: 1.06, head: 'wood', bx: .1 },
+  { name: '3 Wood', carry: 220, launch: 14, spin: .55, len: 1.02, head: 'wood', bx: .07 },
+  { name: '5 Iron', carry: 185, launch: 18, spin: .7, len: .97, head: 'iron', bx: .02 },
+  { name: '7 Iron', carry: 160, launch: 22, spin: .8, len: .94, head: 'iron', bx: 0 },
+  { name: '9 Iron', carry: 135, launch: 28, spin: .9, len: .92, head: 'iron', bx: -.02 },
+  { name: 'P Wedge', carry: 110, launch: 33, spin: 1, wedge: 1, len: .9, head: 'iron', bx: -.03 },
+  { name: 'S Wedge', carry: 80, launch: 42, spin: 1.1, wedge: 1, len: .9, head: 'iron', bx: -.03 },
+  { name: 'Putter', carry: 30, putter: 1, len: .86, head: 'putter', bx: .02 },
 ];
 const TYPES = [
   { cap: '#b3261b', spot: '#f3ead8', flat: .62 },          // fly agaric
@@ -242,27 +244,40 @@ const renderer = new T.WebGLRenderer({ canvas: glc, antialias: true, powerPrefer
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(pixelRatio);
 renderer.outputEncoding = T.sRGBEncoding;
-renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.62;
+renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
 const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(50, 1, 0.03, 4000);
-const SUN = new T.Vector3(-0.78, 0.26, -0.57).normalize();   // low golden-hour sun, front-left of the tee
-const HAZE = 0xd9c4c6;
-function makeSky(scale) {
-  const s = new T.Sky(); s.scale.setScalar(scale);
-  const u = s.material.uniforms;
-  u.turbidity.value = 7; u.rayleigh.value = 3.1; u.mieCoefficient.value = 0.009; u.mieDirectionalG.value = 0.94;
-  u.sunPosition.value.copy(SUN).multiplyScalar(1000);
-  return s;
+const SUN = new T.Vector3(-0.62, 0.17, -0.78).normalize();   // sun just above the horizon, front-left of the tee
+const HAZE = lin('#5b3c62');
+const skyMat = new T.ShaderMaterial({
+  uniforms: { sunDir: { value: SUN }, zenith: { value: lin('#0e0820') }, mid: { value: lin('#2f1a4a') }, horizon: { value: lin('#6e3f66') }, glow: { value: lin('#ff7a36') }, core: { value: lin('#ffe6a8') } },
+  vertexShader: 'varying vec3 vDir; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vDir = wp.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * wp; }',
+  fragmentShader: `uniform vec3 sunDir; uniform vec3 zenith; uniform vec3 mid; uniform vec3 horizon; uniform vec3 glow; uniform vec3 core; varying vec3 vDir;
+    void main() {
+      vec3 d = normalize(vDir); float h = d.y; float s = max(dot(d, sunDir), 0.0);
+      vec3 col = mix(horizon, mid, smoothstep(0.0, 0.2, h));
+      col = mix(col, zenith, smoothstep(0.16, 0.85, h));
+      float band = pow(s, 2.5) * (1.0 - smoothstep(-0.03, 0.28, h));
+      col = mix(col, glow, clamp(band * 1.15, 0.0, 1.0));
+      col += glow * pow(s, 20.0) * 0.9 + core * pow(s, 1200.0) * 8.0;
+      if (h < 0.0) col = mix(col, horizon * 0.45, smoothstep(0.0, -0.12, h));
+      gl_FragColor = vec4(col, 1.0);
+      #include <tonemapping_fragment>
+      #include <encodings_fragment>
+    }`,
+  side: T.BackSide, depthWrite: false, fog: false,
+});
+const sky = new T.Mesh(new T.SphereGeometry(1, 48, 24), skyMat);
+sky.scale.setScalar(3000); sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
+scene.fog = new T.FogExp2(HAZE, 0.0019);
+{ // image-based lighting from the dusk sky
+  const pm = new T.PMREMGenerator(renderer), sc = new T.Scene(), s2 = new T.Mesh(new T.SphereGeometry(1, 32, 16), skyMat);
+  s2.scale.setScalar(40); sc.add(s2);
+  scene.environment = pm.fromScene(sc, 0, 0.1, 100).texture; pm.dispose();
 }
-const sky = makeSky(3000); scene.add(sky);
-scene.fog = new T.FogExp2(HAZE, 0.0017);
-{ // image-based lighting from the sky itself
-  const pm = new T.PMREMGenerator(renderer), sc = new T.Scene(); sc.add(makeSky(1000));
-  scene.environment = pm.fromScene(sc).texture; pm.dispose();
-}
-scene.add(new T.HemisphereLight(lin('#cfd8ff'), lin('#4a5a30'), 0.35));
-const sun = new T.DirectionalLight(lin('#ffd2a0'), 3.2);
+scene.add(new T.HemisphereLight(lin('#9a7cc8'), lin('#4a3d26'), 0.9));
+const sun = new T.DirectionalLight(lin('#ffad62'), 3.6);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 500 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
@@ -270,27 +285,36 @@ scene.add(sun, sun.target);
 
 // soft glowing textures for sun halo, clouds and spores
 const glowTex = canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,240,215,.55)'); gr.addColorStop(1, 'rgba(255,220,190,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }, false);
-const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: lin('#ffd9a8'), blending: T.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: .9 }));
+const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: lin('#ffb46e'), blending: T.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: .9 }));
 halo.scale.setScalar(900); scene.add(halo);
-const cloudTex = canvasTex(256, 128, (g) => {
-  for (let i = 0; i < 90; i++) {
-    const x = 128 + (rnd() - .5) * 170 * (1 - Math.abs(rnd() - .5)), y = 70 + (rnd() - .5) * 50, r = rr(14, 40);
-    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+const cloudTexes = [0, 1, 2].map(() => canvasTex(256, 128, (g) => {
+  for (let i = 0; i < 120; i++) {
+    const x = 128 + (rnd() - .5) * 210 * (1 - Math.abs(rnd() - .5)), y = 66 + (rnd() - .5) * 44, r = rr(10, 36);
+    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.28)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
   }
-}, false);
+  g.globalCompositeOperation = 'source-atop';   // dusky purple tops, glowing undersides
+  const gr = g.createLinearGradient(0, 24, 0, 104);
+  gr.addColorStop(0, 'rgba(60,32,82,.9)'); gr.addColorStop(.5, 'rgba(190,110,130,.45)'); gr.addColorStop(1, 'rgba(255,245,210,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
+}));
 const clouds = new T.Group(); scene.add(clouds);
-for (let i = 0; i < 26; i++) {
-  const a = rr(0, 6.283), d = rr(1300, 1800), y = rr(110, 420);
-  const dir = new T.Vector3(Math.cos(a), 0, Math.sin(a)), toSun = Math.max(0, dir.dot(new T.Vector3(SUN.x, 0, SUN.z).normalize()));
-  const c = new T.Color().copy(lin('#efe2f2')).lerp(lin('#ffc79a'), toSun ** 2);
-  const s = new T.Sprite(new T.SpriteMaterial({ map: cloudTex, color: c, depthWrite: false, fog: false, transparent: true, opacity: rr(.55, .9) }));
-  s.position.set(dir.x * d, y, dir.z * d - 200); s.scale.set(rr(600, 1100), rr(220, 380), 1); clouds.add(s);
+{
+  const sunFlat = new T.Vector3(SUN.x, 0, SUN.z).normalize();
+  for (let i = 0; i < 54; i++) {
+    const toward = rnd() < .65, base = Math.atan2(sunFlat.z, sunFlat.x);
+    const a = toward ? base + (rnd() - .5) * 2.4 : rr(0, 6.283);
+    const el = rr(1.2, 17) * DEG, d = rr(1300, 1800);
+    const dir = new T.Vector3(Math.cos(a), 0, Math.sin(a)), near = Math.max(0, dir.dot(sunFlat));
+    const c = new T.Color().copy(lin('#b8587e')).lerp(lin('#ff8a3c'), Math.min(1, near * 1.4)).lerp(lin('#ffd768'), near ** 6);
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: cloudTexes[i % 3], color: c, depthWrite: false, fog: false, transparent: true, opacity: rr(.75, 1) }));
+    sp.position.set(dir.x * d, Math.tan(el) * d, dir.z * d); sp.scale.set(rr(450, 1300), rr(80, 240), 1); clouds.add(sp);
+  }
 }
 const SPORES = 360, sporePos = new Float32Array(SPORES * 3), sporeSeed = [];
 for (let i = 0; i < SPORES; i++) sporeSeed.push([rr(0, 60), rr(0, 18), rr(0, 60), rr(.2, .6), rr(0, 6)]);
 const sporeGeo = new T.BufferGeometry(); sporeGeo.setAttribute('position', new T.BufferAttribute(sporePos, 3));
-const spores = new T.Points(sporeGeo, new T.PointsMaterial({ map: glowTex, size: .16, color: lin('#ffe9b8'), blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .85 }));
+const spores = new T.Points(sporeGeo, new T.PointsMaterial({ map: glowTex, size: .16, color: lin('#ffc98a'), blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .85 }));
 spores.frustumCulled = false; scene.add(spores);
 
 // ================= ground =================
@@ -582,6 +606,155 @@ dotGeo.setAttribute('position', new T.BufferAttribute(dotPos, 3));
 const dots = new T.Points(dotGeo, new T.PointsMaterial({ size: .4, map: glowTex, transparent: true, depthWrite: false, color: 0xffffff, opacity: .9 }));
 dots.frustumCulled = false; scene.add(dots);
 
+// ================= golfer =================
+const gmat = (c, r = .8, m = 0) => new T.MeshStandardMaterial({ color: lin(c), roughness: r, metalness: m, envMapIntensity: .7 });
+const GM = { skin: gmat('#b98466', .6), shirt: gmat('#e8e4dc', .85), sleeve: gmat('#dcd7cc', .85), pants: gmat('#262b38', .85), cap: gmat('#1f2b45', .7), shoe: gmat('#efeeea', .45),
+  glove: gmat('#f7f7f5', .7), belt: gmat('#15151a', .4), shaft: gmat('#d0d4da', .22, .95), grip: gmat('#1b1b1e', .8), iron: gmat('#9aa0a8', .25, .9), wood: gmat('#16171b', .3, .5) };
+const golfer = new T.Group(), spine = new T.Group(), torso = new T.Group(), headG = new T.Group();
+scene.add(golfer);
+const UNIT = new T.CylinderGeometry(1, 1, 1, 14); UNIT.translate(0, .5, 0);
+const SPH = new T.SphereGeometry(1, 20, 14);
+const v3 = (x, y, z) => new T.Vector3(x, y, z), V3X = v3(1, 0, 0);
+function piece(geo, mat, parent, pos, scl) { const m = new T.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; if (pos) m.position.copy(pos); if (scl) m.scale.copy(scl); parent.add(m); return m; }
+const LA = new T.Vector3(), LB = new T.Vector3();
+function limb(mesh, a, b, r) { LA.subVectors(b, a); const l = LA.length() || 1e-4; mesh.position.copy(a); mesh.quaternion.setFromUnitVectors(UP, LA.multiplyScalar(1 / l)); mesh.scale.set(r, l, r); }
+for (const sx of [-1, 1]) {
+  const hip = v3(sx * .1, .97, -.05), knee = v3(sx * .15, .53, .07), ankle = v3(sx * .21, .08, .01);
+  limb(piece(UNIT, GM.pants, golfer), hip, knee, .075);
+  limb(piece(UNIT, GM.pants, golfer), knee, ankle, .058);
+  piece(SPH, GM.pants, golfer, knee, v3(.066, .066, .066));
+  const shoe = piece(new T.BoxGeometry(.11, .07, .29), GM.shoe, golfer, v3(sx * .22, .035, .06)); shoe.rotation.y = sx * .25;
+}
+piece(SPH, GM.pants, golfer, v3(0, .98, -.05), v3(.17, .12, .12));
+piece(UNIT, GM.belt, golfer, v3(0, 1.0, -.05), v3(.163, .035, .12));
+spine.position.set(0, 1.0, -.05); spine.rotation.x = .5; golfer.add(spine); spine.add(torso);
+piece(SPH, GM.shirt, torso, v3(0, .17, 0), v3(.155, .2, .115));
+piece(SPH, GM.shirt, torso, v3(0, .38, 0), v3(.2, .2, .125));
+for (const sx of [-1, 1]) piece(SPH, GM.shirt, torso, v3(sx * .18, .48, 0), v3(.075, .075, .075));
+piece(UNIT, GM.skin, spine, v3(0, .54, .02), v3(.048, .12, .048));
+headG.position.set(0, .73, .05); headG.rotation.x = .45; spine.add(headG);
+piece(SPH, GM.skin, headG, v3(0, 0, 0), v3(.092, .11, .1));
+piece(SPH, GM.skin, headG, v3(0, -.01, .088), v3(.02, .03, .022));
+piece(new T.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), GM.cap, headG, v3(0, .03, -.005), v3(.1, .085, .107));
+piece(new T.CylinderGeometry(1, 1, 1, 20, 1, false, -Math.PI / 2, Math.PI), GM.cap, headG, v3(0, .035, .06), v3(.095, .008, .09));
+const arms = [0, 1, 2, 3].map(i => piece(UNIT, i % 2 ? GM.skin : GM.sleeve, golfer));
+const hands = piece(SPH, GM.glove, golfer, null, v3(.045, .05, .045));
+const shaft = piece(UNIT, GM.shaft, golfer), gripM = piece(UNIT, GM.grip, golfer);
+const HEADS = { wood: piece(SPH, GM.wood, golfer, null, v3(.062, .03, .052)), iron: piece(new T.BoxGeometry(.035, .05, .11), GM.iron, golfer), putter: piece(new T.BoxGeometry(.03, .028, .11), GM.iron, golfer) };
+const SW = { pivot: new T.Vector3(), H0: new T.Vector3(), ballL: new T.Vector3(), n: new T.Vector3(), c0: new T.Vector3(), len: 1 };
+let golferClub = CLUBS[0];
+function setGolferClub(c) {
+  golferClub = c;
+  const hy = c.putter ? .72 : .8, hz = c.putter ? .3 : .33, hx = c.putter ? 0 : .04;
+  SW.len = c.len; SW.H0.set(hx, hy, hz);
+  SW.ballL.set(c.bx, .02, hz + Math.sqrt(Math.max(.01, c.len ** 2 - (hy - .02) ** 2 - (c.bx - hx) ** 2)));
+  spine.updateMatrix(); SW.pivot.set(0, .42, 0).applyMatrix4(spine.matrix);
+  SW.c0.subVectors(SW.ballL, SW.H0).normalize();
+  SW.n.crossVectors(V3X, LA.subVectors(SW.ballL, SW.pivot)).normalize();
+  for (const k in HEADS) HEADS[k].visible = k === c.head;
+}
+const swing = { phase: 'addr', t: 0, th: 0, hinge: 0, thTop: 0, hingeTop: 0, thFin: 0, hingeFin: 0, from: 0, fromH: 0, cb: null };
+const HV = new T.Vector3(), CV = new T.Vector3(), SH = [new T.Vector3(), new T.Vector3()], EL = new T.Vector3(), POLE = new T.Vector3(), TV = new T.Vector3(), HX = new T.Vector3(), HY = new T.Vector3(), HZ = new T.Vector3(), HM = new T.Matrix4();
+function poseGolfer() {
+  const th = swing.th, pt = golferClub.putter;
+  torso.rotation.y = clamp(-th * (pt ? .9 : .5), -1.7, 1.7);       // shoulder turn
+  spine.updateMatrix(); torso.updateMatrix();
+  HV.copy(SW.H0).sub(SW.pivot).applyAxisAngle(SW.n, th).add(SW.pivot);   // hands travel on the swing plane
+  CV.copy(SW.c0).applyAxisAngle(SW.n, th + swing.hinge);                // club adds wrist hinge
+  [-1, 1].forEach((sx, i) => SH[i].set(sx * .18, .48, 0).applyMatrix4(torso.matrix).applyMatrix4(spine.matrix));
+  const L1 = .34, L2 = .33;
+  for (let i = 0; i < 2; i++) {                                         // two-bone arms reaching the grip
+    const S = SH[i]; TV.subVectors(HV, S); const d = TV.length() || 1e-4; TV.multiplyScalar(1 / d);
+    let a, h = 0;
+    if (d < L1 + L2) { a = (L1 * L1 - L2 * L2 + d * d) / (2 * d); h = Math.sqrt(Math.max(0, L1 * L1 - a * a)); } else a = d * L1 / (L1 + L2);
+    POLE.set(i ? .2 : -.3, -1, -.4); POLE.addScaledVector(TV, -POLE.dot(TV)).normalize();
+    EL.copy(S).addScaledVector(TV, a).addScaledVector(POLE, h);
+    limb(arms[i * 2], S, EL, .05); limb(arms[i * 2 + 1], EL, HV, .04);
+  }
+  hands.position.copy(HV);
+  EL.copy(HV).addScaledVector(CV, SW.len);
+  limb(shaft, HV, EL, .0065);
+  TV.copy(HV).addScaledVector(CV, -.07); LB.copy(HV).addScaledVector(CV, .2); limb(gripM, TV, LB, .011);
+  const head = HEADS[golferClub.head];
+  HY.copy(CV).negate(); HX.copy(V3X).addScaledVector(HY, -HY.x).normalize(); HZ.crossVectors(HX, HY);
+  HM.makeBasis(HX, HY, HZ); head.quaternion.setFromRotationMatrix(HM);
+  head.position.copy(EL).addScaledVector(HZ, .045).addScaledVector(HY, pt ? .012 : .02);
+}
+function placeGolfer() {
+  const [dx, dz] = aimDir(yaw + (putt ? putt.yawOff : 0)), rx = -dz, rz = dx;
+  const px = ball.x - dx * SW.ballL.x - rx * SW.ballL.z, pz = ball.z - dz * SW.ballL.x - rz * SW.ballL.z;
+  golfer.position.set(px, (H(px, pz) + ball.y) / 2 + (ball.teed ? .0 : 0), pz);
+  HM.makeBasis(HX.set(dx, 0, dz), UP, HZ.set(rx, 0, rz)); golfer.quaternion.setFromRotationMatrix(HM);
+}
+const ease = t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+function startBackswing(p) {
+  const pt = golferClub.putter;
+  swing.thTop = (pt ? 4 + 22 * p : 35 + 115 * p) * DEG; swing.hingeTop = pt ? 0 : 85 * DEG * clamp(p * 1.6, 0, 1);
+  swing.thFin = pt ? swing.thTop * 1.15 : (60 + 150 * p) * DEG; swing.hingeFin = pt ? 0 : 55 * DEG;
+  swing.from = swing.th; swing.phase = 'back'; swing.t = 0;
+}
+function startDownswing(cb) { swing.from = swing.th; swing.fromH = swing.hinge; swing.phase = 'down'; swing.t = 0; swing.cb = cb; }
+function updateSwing(dt, now) {
+  const pt = golferClub.putter;
+  if (swing.phase === 'addr') { swing.th = pt ? 0 : Math.sin(now / 700) * .02; swing.hinge = 0; }
+  else if (swing.phase === 'back') {
+    swing.t = Math.min(1, swing.t + dt / (pt ? .5 : .7)); const k = ease(swing.t);
+    swing.th = swing.from + (swing.thTop - swing.from) * k; swing.hinge = swing.hingeTop * sstep(.1, .85, swing.t);
+    if (swing.t >= 1) swing.phase = 'top';
+  } else if (swing.phase === 'down') {
+    swing.t = Math.min(1, swing.t + dt / (pt ? .3 : .24)); const k = swing.t ** 2;
+    swing.th = swing.from * (1 - k); swing.hinge = swing.fromH * (1 - sstep(.45, 1, swing.t));
+    if (swing.t >= 1) { swing.th = swing.hinge = 0; swing.phase = 'follow'; swing.t = 0; const cb = swing.cb; swing.cb = null; if (cb) cb(); }
+  } else if (swing.phase === 'follow') {
+    swing.t = Math.min(1, swing.t + dt / (pt ? .45 : .75)); const k = 1 - (1 - swing.t) ** 3;
+    swing.th = -swing.thFin * k; swing.hinge = -swing.hingeFin * k;
+    if (swing.t >= 1) swing.phase = 'finish';
+  }
+  poseGolfer();
+}
+
+// ================= green-reading grid =================
+const GN = 15, GS = .5, gridLinePos = new Float32Array(GN * (GN - 1) * 2 * 6), gridGeo = new T.BufferGeometry();
+gridGeo.setAttribute('position', new T.BufferAttribute(gridLinePos, 3));
+const gridLines = new T.LineSegments(gridGeo, new T.LineBasicMaterial({ color: lin('#fff3d6'), transparent: true, opacity: .34, depthWrite: false }));
+gridLines.frustumCulled = false; scene.add(gridLines);
+const flowPos = new Float32Array(GN * GN * 3), flowGeo = new T.BufferGeometry(); flowGeo.setAttribute('position', new T.BufferAttribute(flowPos, 3));
+const flow = new T.Points(flowGeo, new T.PointsMaterial({ size: .075, map: glowTex, color: lin('#ffd779'), transparent: true, depthWrite: false }));
+flow.frustumCulled = false; scene.add(flow);
+const gridV = []; let gridC = { x: 0, z: 0 };
+function buildGrid(cx, cz) {
+  gridC = { x: cx, z: cz };
+  const [ux, uz] = aimDir(), vx = -uz, vz = ux, half = (GN - 1) / 2 * GS;
+  gridV.length = 0;
+  for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) {
+    const a = -half + i * GS, b = -half + j * GS, x = cx + ux * b + vx * a, z = cz + uz * b + vz * a;
+    const e = .3, gx = (H(x + e, z) - H(x - e, z)) / (2 * e), gz = (H(x, z + e) - H(x, z - e)) / (2 * e), sl = Math.hypot(gx, gz);
+    gridV.push({ x, z, y: H(x, z) + .012, dx: sl ? -gx / sl : 0, dz: sl ? -gz / sl : 0, sp: .12 + sl * 14, ph: rnd() });
+  }
+  let k = 0; const put = v => { gridLinePos[k++] = v.x; gridLinePos[k++] = v.y; gridLinePos[k++] = v.z; };
+  for (let j = 0; j < GN; j++) for (let i = 0; i < GN - 1; i++) { put(gridV[j * GN + i]); put(gridV[j * GN + i + 1]); }
+  for (let i = 0; i < GN; i++) for (let j = 0; j < GN - 1; j++) { put(gridV[j * GN + i]); put(gridV[(j + 1) * GN + i]); }
+  gridGeo.attributes.position.needsUpdate = true;
+}
+function updateGrid(t) {
+  const show = state === 'address' && isPutter();
+  gridLines.visible = flow.visible = show; ui.gridBtn.hidden = !show;
+  if (!show) return;
+  for (let i = 0; i < gridV.length; i++) {   // dots drift downhill; faster where the green is steeper
+    const v = gridV[i], o = ((t * v.sp * .5 + v.ph) % 1) * .45;
+    flowPos[i * 3] = v.x + v.dx * o; flowPos[i * 3 + 1] = v.y + .006; flowPos[i * 3 + 2] = v.z + v.dz * o;
+  }
+  flowGeo.setDrawRange(0, gridV.length); flowGeo.attributes.position.needsUpdate = true;
+}
+const ray = new T.Raycaster(), ndc = new T.Vector2(), gplane = new T.Plane(new T.Vector3(0, 1, 0), 0), hitP = new T.Vector3();
+function moveGridTo(e) {
+  const r = glc.getBoundingClientRect();
+  ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera); gplane.constant = -H(gridC.x, gridC.z);
+  if (ray.ray.intersectPlane(gplane, hitP) && Math.hypot(hitP.x - ball.x, hitP.z - ball.z) < 40) buildGrid(hitP.x, hitP.z);
+}
+function defaultGrid() { const d = Math.min(3.5, toPin() / 2), [dx, dz] = aimDir(); buildGrid(ball.x + dx * d, ball.z + dz * d); }
+
 // ================= flight model =================
 const A = [0, 0, 0];
 function airAccel(vx, vy, vz, spin, side, wx, wz) {
@@ -599,18 +772,23 @@ function flatCarry(v0, launch, spin) {
   while (t < 20) { airAccel(vx, vy, 0, spin, 0, 0, 0); vx += A[0] * dt; vy += A[1] * dt; x += vx * dt; y += vy * dt; spin *= Math.exp(-dt / 7); t += dt; if (y < 0 && t > .1) break; }
   return x;
 }
-for (const c of CLUBS) {
+for (const c of CLUBS) {   // vt[i] = launch speed that carries i/10 of the club's full distance on flat ground
   if (c.putter) continue;
-  let lo = 5, hi = 220;
-  for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (flatCarry(mid, c.launch, c.spin) < c.carry) lo = mid; else hi = mid; }
-  c.v = (lo + hi) / 2;
+  c.vt = [0];
+  for (let f = 1; f <= 10; f++) {
+    let lo = 1, hi = 220;
+    for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (flatCarry(mid, c.launch, c.spin) < c.carry * f / 10) lo = mid; else hi = mid; }
+    c.vt.push((lo + hi) / 2);
+  }
 }
+function speedFor(c, p) { const x = clamp(p, 0, 1) * 10, i = Math.min(9, Math.floor(x)); return c.vt[i] + (c.vt[i + 1] - c.vt[i]) * (x - i); }
 const PUTTER = CLUBS[CLUBS.length - 1];
-function setPuttRange(d) { PUTTER.carry = clamp(Math.ceil(d * 1.6 / 5) * 5, 10, 45); PUTTER.v = Math.sqrt(2 * SURF.green.R * PUTTER.carry); }
+function setPuttRange(d) { PUTTER.carry = clamp(Math.ceil(d * 1.6 / 5) * 5, 10, 45); }
 
 // ================= UI wiring =================
 const ui = { stroke: $('stroke'), toPin: $('toPin'), windTxt: $('windTxt'), windArrow: $('windArrow'), hint: $('hint'), toast: $('toast'), lieName: $('lieName'), liePow: $('liePow'), lieSlope: $('lieSlope'), clubName: $('clubName'), clubCarry: $('clubCarry'), fly: $('fly'),
   meterWrap: $('meterWrap'), meterEl: $('meter'), meterMsg: $('meterMsg'), meterPct: $('meterPct'), fill: document.querySelector('#meter .fill'), cur: document.querySelector('#meter .cur'), lock: document.querySelector('#meter .lock') };
+ui.gridBtn = $('gridBtn');
 const lieCtx = $('lieCv').getContext('2d');
 let toastT = 0;
 function toast(html, ms = 1500) { ui.toast.innerHTML = html; ui.toast.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => ui.toast.classList.remove('on'), ms); }
@@ -688,7 +866,10 @@ function updateClubUI() {
   ui.clubName.textContent = c.name;
   ui.clubCarry.textContent = c.putter ? `Up to ${c.carry} yd` : `${c.carry} yd carry`;
   ui.meterEl.classList.toggle('putt', !!c.putter);
+  setGolferClub(c);
+  gridMove = false; ui.gridBtn.classList.remove('on'); ui.gridBtn.textContent = 'Move grid';
   resetMeter();
+  if (c.putter) defaultGrid();
   updateLieUI();
 }
 function drawLieInset() {
@@ -729,12 +910,12 @@ function resetMeter() {
   Object.assign(meter, { phase: 'power', t: 0, pos: MZ, power: 0 });
   putt = null;
   ui.lock.hidden = true; ui.meterWrap.style.opacity = 1;
-  ui.meterMsg.textContent = isPutter() ? 'Drag down to putt, release to hit' : 'Tap to set power';
+  ui.meterMsg.textContent = isPutter() ? 'Drag down for power, sideways to aim' : 'Tap to set power';
 }
 let hintShown = { swing: false, putt: false };
 function showHintOnce() {
   const k = isPutter() ? 'putt' : 'swing';
-  ui.hint.innerHTML = isPutter() ? 'Drag down anywhere, release to putt.<br>The farther you drag, the harder the putt.' : 'Tap once to set power.<br>Tap again on the white line for accuracy. Aim with ‹ ›';
+  ui.hint.innerHTML = isPutter() ? 'Drag down for power and sideways to aim, then let go.<br>Read the break from the dots drifting on the grid.' : 'Tap once to set power.<br>Tap again on the white line for accuracy. Aim with ‹ ›';
   ui.hint.style.opacity = hintShown[k] ? 0 : 1;
 }
 function prepareAddress() {
@@ -743,7 +924,7 @@ function prepareAddress() {
   if (lie === 'tee' && !ball.teed) lie = 'fairway';
   yaw = yawTo(CUP.x, CUP.z);
   clubI = autoClub();
-  state = 'address';
+  state = 'address'; swing.phase = 'addr';
   buildGrass(ball.x, ball.z);
   updateClubUI(); updateHUD(); showHintOnce();
 }
@@ -758,6 +939,8 @@ function reset() {
 // ================= input =================
 const meterPower = () => clamp((meter.pos - MZ) / (MF - MZ), 0, 1);
 const puttDrag = () => Math.min(innerWidth, innerHeight) * 0.42;
+let gridMove = false, gridDrag = null;
+function doSwing(p, side, msg) { startDownswing(() => hitShot(p, side, msg)); }
 function swingTap() {
   unlockAudio();
   if (state !== 'address' || isPutter()) return;
@@ -768,35 +951,49 @@ function swingTap() {
     meter.phase = 'acc';
     ui.lock.hidden = false; ui.lock.style.left = (meter.pos * 100) + '%';
     ui.meterMsg.textContent = 'Tap on the white line';
-    sfx.lock();
+    sfx.lock(); startBackswing(meter.power);
   } else if (meter.phase === 'acc') {
     const e = meter.pos - MZ;
     let side = 0, msg;
     if (Math.abs(e) <= PERFECT) { side = 0; msg = 'Perfect!'; }
     else { side = -clamp(e / ACC_RANGE, -1, 1); msg = e > 0 ? (e > ACC_RANGE * .5 ? 'Hook' : 'Slight draw') : (-e > ACC_RANGE * .5 ? 'Slice' : 'Slight fade'); }
     meter.phase = 'done';
-    hitShot(meter.power, side, msg);
+    doSwing(meter.power, side, msg);
   }
 }
 glc.addEventListener('pointerdown', e => {
   unlockAudio();
   if (state !== 'address') return;
-  if (isPutter()) {
-    if (putt) return;
-    putt = { id: e.pointerId, sy: e.clientY, p: 0 };
-    try { glc.setPointerCapture(e.pointerId); } catch (_) {}
-    hintShown.putt = true; ui.hint.style.opacity = 0;
-  } else swingTap();
+  if (!isPutter()) return swingTap();
+  if (gridMove) { gridDrag = e.pointerId; moveGridTo(e); try { glc.setPointerCapture(e.pointerId); } catch (_) {} return; }
+  if (putt || swing.phase !== 'addr') return;
+  putt = { id: e.pointerId, sx: e.clientX, sy: e.clientY, p: 0, yawOff: 0, released: false };
+  try { glc.setPointerCapture(e.pointerId); } catch (_) {}
+  hintShown.putt = true; ui.hint.style.opacity = 0;
 });
-glc.addEventListener('pointermove', e => { if (putt && e.pointerId === putt.id) putt.p = clamp((e.clientY - putt.sy) / puttDrag(), 0, 1); });
+glc.addEventListener('pointermove', e => {
+  if (gridDrag === e.pointerId) return moveGridTo(e);
+  if (!putt || putt.released || e.pointerId !== putt.id) return;
+  const dy = e.clientY - putt.sy, dx = e.clientX - putt.sx;
+  putt.p = clamp(dy / puttDrag(), 0, 1);
+  putt.yawOff = clamp(-Math.atan2(dx, Math.max(dy, 40)) * .3, -.35, .35);   // pull right to aim left, like a slingshot
+  swing.phase = 'putt'; swing.th = putt.p > 0 ? (4 + 22 * putt.p) * DEG : 0;
+});
 function puttRelease(e, cancel) {
-  if (!putt || e.pointerId !== putt.id) return;
-  const p = putt.p; putt = null;
-  if (cancel || p < 0.02 || state !== 'address' || !isPutter()) return;
-  hitShot(p, 0, null);
+  if (gridDrag === e.pointerId) { gridDrag = null; return; }
+  if (!putt || putt.released || e.pointerId !== putt.id) return;
+  const { p, yawOff } = putt;
+  if (cancel || p < 0.02 || state !== 'address' || !isPutter()) { putt = null; swing.phase = 'addr'; return; }
+  putt.released = true;
+  swing.thFin = swing.th * 1.15; swing.hingeFin = 0;
+  startDownswing(() => hitShot(p, 0, null, yawOff));
 }
 glc.addEventListener('pointerup', e => puttRelease(e, false));
 glc.addEventListener('pointercancel', e => puttRelease(e, true));
+ui.gridBtn.onclick = () => {
+  gridMove = !gridMove; ui.gridBtn.classList.toggle('on', gridMove); ui.gridBtn.textContent = gridMove ? 'Done' : 'Move grid';
+  ui.meterMsg.textContent = gridMove ? 'Drag on the green to move the grid' : 'Drag down for power, sideways to aim';
+};
 addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); swingTap(); }
   if (state === 'address' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { yaw += (e.code === 'ArrowLeft' ? -1 : 1) * (isPutter() ? .25 : 1) * DEG; updateLieUI(); }
@@ -804,11 +1001,11 @@ addEventListener('keydown', e => {
 document.addEventListener('gesturestart', e => e.preventDefault());
 for (const [id, d] of [['aimL', -1], ['aimR', 1]]) {
   const b = $(id);
-  b.addEventListener('pointerdown', e => { e.preventDefault(); unlockAudio(); if (state !== 'address' || meter.phase !== 'power' || putt) return; aimHold = d; aimHoldT = 0; yaw += d * (isPutter() ? .15 : .4) * DEG; updateLieUI(); });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); unlockAudio(); if (state !== 'address' || meter.phase !== 'power' || putt || swing.phase !== 'addr') return; aimHold = d; aimHoldT = 0; yaw += d * (isPutter() ? .15 : .4) * DEG; updateLieUI(); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { aimHold = 0; });
 }
 function cycleClub(d) {
-  if (state !== 'address' || meter.phase !== 'power' || putt) return;
+  if (state !== 'address' || meter.phase !== 'power' || putt || swing.phase !== 'addr') return;
   do clubI = (clubI + d + CLUBS.length) % CLUBS.length; while (clubI === 0 && lie !== 'tee');
   updateClubUI(); showHintOnce();
 }
@@ -832,7 +1029,7 @@ function updateMeter(dt) {
     meter.pos = MZ + (MF - MZ) * tri;
   } else if (meter.phase === 'acc') {
     meter.pos -= dt * RETURN * (0.55 + meter.power * 0.45);
-    if (meter.pos <= 0) { meter.pos = 0; meter.phase = 'done'; hitShot(meter.power * .55, 1, 'Mis-hit!'); }
+    if (meter.pos <= 0) { meter.pos = 0; meter.phase = 'done'; doSwing(meter.power * .55, 1, 'Mis-hit!'); }
   }
   const shown = meter.phase === 'power' ? meterPower() : meter.power;
   ui.fill.style.width = (Math.max(meter.pos, MZ) * 100) + '%';
@@ -841,7 +1038,7 @@ function updateMeter(dt) {
 }
 
 // ================= shots and physics =================
-function hitShot(p, side, msg) {
+function hitShot(p, side, msg, yawOff = 0) {
   const club = CLUBS[clubI], S = SURF[lie], [lo, hi] = powRange(lie, club);
   const mult = lo + (hi - lo) * Math.random();
   computeSlope();
@@ -849,11 +1046,11 @@ function hitShot(p, side, msg) {
   shotStart = { x: ball.x, z: ball.z };
   strokes++; flyover = false; ui.fly.textContent = 'Flyover';
   if (club.putter) {
-    const [dx, dz] = aimDir(), v0 = club.v * p * (lie === 'green' || lie === 'fringe' ? 1 : .8);
+    const [dx, dz] = aimDir(yaw + yawOff), v0 = Math.sqrt(2 * SURF.green.R * club.carry * p) * (lie === 'green' || lie === 'fringe' ? 1 : .8);
     Object.assign(ball, { vx: dx * v0, vy: 0, vz: dz * v0, spin: 0, side: 0, mode: 'roll' });
     sfx.putt();
   } else {
-    const v0 = club.v * p * mult, la = clamp(club.launch + slope.f * .7, 3, 60) * DEG;
+    const v0 = speedFor(club, p) * mult, la = clamp(club.launch + slope.f * .7, 3, 60) * DEG;
     const [dx, dz] = aimDir(yaw + slope.s * .5 * DEG + side * 2.5 * DEG);
     if (ball.teed) ball.y += TEE_UP;
     Object.assign(ball, { vx: dx * Math.cos(la) * v0, vy: Math.sin(la) * v0, vz: dz * Math.cos(la) * v0, spin: club.spin * S.spin, side, mode: 'air' });
@@ -962,58 +1159,22 @@ function step(dt) {
 }
 
 // ================= aim preview =================
-function previewFlight(p) {
-  const club = CLUBS[clubI], [dx, dz] = aimDir(), la = club.launch * DEG, v0 = club.v * p;
-  let x = ball.x, y = ball.y + (ball.teed ? TEE_UP : 0), z = ball.z, vx = dx * Math.cos(la) * v0, vy = Math.sin(la) * v0, vz = dz * Math.cos(la) * v0, spin = club.spin, n = 0;
-  const dt = 1 / 60;
-  for (let i = 0; i < 900; i++) {
-    airAccel(vx, vy, vz, spin, 0, 0, 0); vx += A[0] * dt; vy += A[1] * dt; vz += A[2] * dt; x += vx * dt; y += vy * dt; z += vz * dt; spin *= Math.exp(-dt / 7);
-    if (i % 4 === 0 && n < DOT_N) { dotPos[n * 3] = x; dotPos[n * 3 + 1] = y + BALL_VIS; dotPos[n * 3 + 2] = z; n++; }
-    if (y <= H(x, z) && vy < 0) break;
-  }
-  return { x, z, n };
-}
-function previewRoll(p, frac) {
-  const club = CLUBS[clubI], [dx, dz] = aimDir();
-  let x = ball.x, z = ball.z, vx = dx * club.v * p, vz = dz * club.v * p, vy = 0;
-  const pts = [], dt = 1 / 60;
-  for (let i = 0; i < 1500; i++) {
-    const s = surfAt(x, z); if (s === 'ob' || s === 'water') break;
-    const S = SURF[s === 'tee' ? 'fairway' : s];
-    normalAt(x, z);
-    const vn = vx * N.x + vy * N.y + vz * N.z; vx -= vn * N.x; vy -= vn * N.y; vz -= vn * N.z;
-    vx += G * N.y * N.x * dt; vy += (-G + G * N.y * N.y) * dt; vz += G * N.y * N.z * dt;
-    const sp = Math.hypot(vx, vy, vz), dec = S.R * dt;
-    if (sp <= dec) break; const k = (sp - dec) / sp; vx *= k; vy *= k; vz *= k;
-    x += vx * dt; z += vz * dt;
-    if (i % 3 === 0) pts.push([x, H(x, z), z]);
-  }
-  const keep = Math.max(1, Math.floor(pts.length * frac));
-  let n = 0; for (let i = 0; i < keep && n < DOT_N; i++) { dotPos[n * 3] = pts[i][0]; dotPos[n * 3 + 1] = pts[i][1] + .03; dotPos[n * 3 + 2] = pts[i][2]; n++; }
-  return { x, z, n };
-}
 const ZAX = new T.Vector3(0, 0, 1);
 function updatePreview() {
-  if (state !== 'address') { ring.visible = dots.visible = false; return; }
-  const club = CLUBS[clubI];
-  let r;
-  if (club.putter) {
-    if (!putt || putt.p < .02) { // idle: short aim line only
-      const [dx, dz] = aimDir(); let n = 0;
-      for (let i = 1; i <= 14; i++) { const x = ball.x + dx * i * .3, z = ball.z + dz * i * .3; dotPos[n * 3] = x; dotPos[n * 3 + 1] = H(x, z) + .03; dotPos[n * 3 + 2] = z; n++; }
-      dots.material.size = .07; dots.visible = true; dotGeo.setDrawRange(0, n); dotGeo.attributes.position.needsUpdate = true; ring.visible = false; return;
-    }
-    r = previewRoll(putt.p, .7); dots.material.size = .07; dots.visible = true;
-  } else {
-    const locked = meter.phase !== 'power';
-    r = previewFlight(locked ? meter.power : Math.max(.05, meterPower()));
-    dots.material.size = .4; dots.visible = locked;
+  dots.visible = ring.visible = false;
+  if (state !== 'address') return;
+  const club = CLUBS[clubI], [dx, dz] = aimDir(yaw + (putt ? putt.yawOff : 0));
+  if (club.putter) {   // straight aim line only: the break has to be read from the grid
+    let n = 0;
+    for (let i = 1; i <= 12; i++) { const x = ball.x + dx * i * .25, z = ball.z + dz * i * .25; dotPos[n * 3] = x; dotPos[n * 3 + 1] = H(x, z) + .02; dotPos[n * 3 + 2] = z; n++; }
+    dots.material.size = .06; dots.visible = true; dotGeo.setDrawRange(0, n); dotGeo.attributes.position.needsUpdate = true;
+    return;
   }
-  dotGeo.setDrawRange(0, r.n); dotGeo.attributes.position.needsUpdate = true;
-  ring.visible = true;
-  ring.position.set(r.x, H(r.x, r.z) + .02, r.z);
-  ring.quaternion.setFromUnitVectors(ZAX, normalAt(r.x, r.z, V1));
-  ring.scale.setScalar(clamp(camera.position.distanceTo(ring.position) / (club.putter ? 60 : 45), .12, 4));
+  // landing zone: where a 100% shot with this club carries on flat ground (before wind, lie and slope)
+  const x = ball.x + dx * club.carry, z = ball.z + dz * club.carry;
+  ring.visible = true; ring.position.set(x, H(x, z) + .03, z);
+  ring.quaternion.setFromUnitVectors(ZAX, normalAt(x, z, V1));
+  ring.scale.setScalar(clamp(club.carry / 40, .5, 4.5));
 }
 
 // ================= camera =================
@@ -1028,9 +1189,9 @@ function updateCamera(dt) {
     kp = 1 - Math.exp(-dt * 2);
   } else if (state === 'address') {
     const [dx, dz] = aimDir(), pt = isPutter();
-    const D = pt ? 2.6 : 4.2, Hc = pt ? 1.05 : 1.55, L = pt ? 7 : 40;
-    tgtPos.set(ball.x - dx * D, by + Hc, ball.z - dz * D);
-    const lx = ball.x + dx * L, lz = ball.z + dz * L; tgtLook.set(lx, pt ? H(lx, lz) : Math.max(H(lx, lz), by) + 2, lz);
+    const D = pt ? 3.8 : 5.6, Hc = pt ? 2 : 2.3, L = pt ? 6 : 40, side = pt ? .5 : .7;   // slightly toward the golfer's side
+    tgtPos.set(ball.x - dx * D + dz * side, by + Hc, ball.z - dz * D - dx * side);
+    const lx = ball.x + dx * L, lz = ball.z + dz * L; tgtLook.set(lx, pt ? H(lx, lz) - .5 : Math.max(H(lx, lz), by) + .4, lz);
   } else if (state === 'flight') {
     const hs = Math.hypot(ball.vx, ball.vz);
     if (hs > 1.5) followDir = [ball.vx / hs, ball.vz / hs];
@@ -1122,6 +1283,9 @@ function frame(now) {
   updateMeter(dt);
   updateCamera(dt);
   placeBall();
+  if (state === 'address') placeGolfer();
+  updateSwing(dt, now);
+  updateGrid(now / 1000);
   flagPivot.rotation.y = -wind.yaw + Math.PI / 2 + Math.sin(now / 900) * .15;
   updatePreview();
   if (state === 'address' || state === 'settle') ui.toPin.textContent = `To pin ${Math.round(toPin())} yd`;
@@ -1130,7 +1294,7 @@ function frame(now) {
 }
 reset();
 camPos.set(ball.x, ball.y + 3, ball.z + 6);
-window.__game = { get state() { return state; }, get meter() { return meter; }, get ball() { return ball; }, get strokes() { return strokes; }, get club() { return CLUBS[clubI].name; }, tap: swingTap, cam: camera, ballMesh,
+window.__game = { get state() { return state; }, get meter() { return meter; }, get ball() { return ball; }, get strokes() { return strokes; }, get club() { return CLUBS[clubI].name; }, tap: swingTap, cam: camera, ballMesh, swing,
   putt(p) { if (state === 'address' && isPutter()) hitShot(p, 0, null); },
   place(x, z) { Object.assign(ball, { x, z, teed: false }); prepareAddress(); }, cup: CUP, set timeScale(v) { timeScale = v; } };
 requestAnimationFrame(t => { last = t; frame(t); $('loading').hidden = true; });
