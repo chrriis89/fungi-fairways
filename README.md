@@ -6,7 +6,7 @@ A 3D mushroom-forest golf game for iPhone and iPad, built as a web page (no Mac 
 In Safari, Share → **Add to Home Screen** for a full-screen, app-like feel.
 
 ## How to play
-- **Putting:** drag down for power and sideways to aim (pull right to aim left), then let go. No roll preview: read the break from the grid on the green, where dots drift downhill (faster = steeper). Tap **Move grid** to drag the grid anywhere.
+- **Putting:** drag down for power and sideways to aim (pull right to aim left), then let go. No roll preview: read the break from the grid on the green, where white dots drift downhill along a black grid (faster = steeper). Tap **Move grid** to drag the grid anywhere.
 - **Swing meter (two taps):** the cursor sweeps across the bar. Tap once to lock power. It swings back toward the white line on the left; tap again on the line for a straight shot. Early tap = hook left, late = slice right, miss it entirely = mis-hit.
 - **Aim** by dragging the landing marker anywhere in the upper part of the screen, or with the ‹ › arrows (or arrow keys). Swing taps only count in the lower third of the screen, near the meter. A flag marker shows where the pin is, and points to it from the screen edge when it's out of view.
 - On the green, distances are shown in feet.

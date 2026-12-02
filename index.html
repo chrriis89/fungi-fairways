@@ -743,12 +743,16 @@ function updateSwing(dt, now) {
 }
 
 // ================= green-reading grid =================
-const GN = 15, GS = .5, gridLinePos = new Float32Array(GN * (GN - 1) * 2 * 6), gridGeo = new T.BufferGeometry();
+// grid lines are thin ground-hugging strips (WebGL lines are always 1px, too faint on a phone)
+const GN = 15, GS = .5, GW = .022, gridLinePos = new Float32Array(GN * (GN - 1) * 2 * 6 * 3), gridGeo = new T.BufferGeometry();
 gridGeo.setAttribute('position', new T.BufferAttribute(gridLinePos, 3));
-const gridLines = new T.LineSegments(gridGeo, new T.LineBasicMaterial({ color: lin('#fff3d6'), transparent: true, opacity: .34, depthWrite: false }));
+const gridLines = new T.Mesh(gridGeo, new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .72, depthWrite: false, side: T.DoubleSide }));
+gridLines.renderOrder = 3;
 gridLines.frustumCulled = false; scene.add(gridLines);
 const flowPos = new Float32Array(GN * GN * 3), flowGeo = new T.BufferGeometry(); flowGeo.setAttribute('position', new T.BufferAttribute(flowPos, 3));
-const flow = new T.Points(flowGeo, new T.PointsMaterial({ size: .075, map: glowTex, color: lin('#ffd779'), transparent: true, depthWrite: false }));
+const flowTex = canvasTex(64, 64, (g) => { g.fillStyle = '#000'; g.beginPath(); g.arc(32, 32, 30, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(32, 32, 21, 0, 7); g.fill(); }, false);
+const flow = new T.Points(flowGeo, new T.PointsMaterial({ size: .11, map: flowTex, color: 0xffffff, transparent: true, alphaTest: .5, depthWrite: false }));
+flow.renderOrder = 4;
 flow.frustumCulled = false; scene.add(flow);
 const gridV = []; let gridC = { x: 0, z: 0 };
 function buildGrid(cx, cz) {
@@ -760,9 +764,15 @@ function buildGrid(cx, cz) {
     const e = .3, gx = (H(x + e, z) - H(x - e, z)) / (2 * e), gz = (H(x, z + e) - H(x, z - e)) / (2 * e), sl = Math.hypot(gx, gz);
     gridV.push({ x, z, y: H(x, z) + .012, dx: sl ? -gx / sl : 0, dz: sl ? -gz / sl : 0, sp: .12 + sl * 14, ph: rnd() });
   }
-  let k = 0; const put = v => { gridLinePos[k++] = v.x; gridLinePos[k++] = v.y; gridLinePos[k++] = v.z; };
-  for (let j = 0; j < GN; j++) for (let i = 0; i < GN - 1; i++) { put(gridV[j * GN + i]); put(gridV[j * GN + i + 1]); }
-  for (let i = 0; i < GN; i++) for (let j = 0; j < GN - 1; j++) { put(gridV[j * GN + i]); put(gridV[(j + 1) * GN + i]); }
+  let k = 0;
+  const put = (x, y, z) => { gridLinePos[k++] = x; gridLinePos[k++] = y; gridLinePos[k++] = z; };
+  const strip = (a, b) => {   // a flat quad GW wide from vertex a to vertex b
+    let px = -(b.z - a.z), pz = b.x - a.x; const l = Math.hypot(px, pz) || 1; px *= GW / 2 / l; pz *= GW / 2 / l;
+    put(a.x - px, a.y, a.z - pz); put(a.x + px, a.y, a.z + pz); put(b.x + px, b.y, b.z + pz);
+    put(a.x - px, a.y, a.z - pz); put(b.x + px, b.y, b.z + pz); put(b.x - px, b.y, b.z - pz);
+  };
+  for (let j = 0; j < GN; j++) for (let i = 0; i < GN - 1; i++) strip(gridV[j * GN + i], gridV[j * GN + i + 1]);
+  for (let i = 0; i < GN; i++) for (let j = 0; j < GN - 1; j++) strip(gridV[j * GN + i], gridV[(j + 1) * GN + i]);
   gridGeo.attributes.position.needsUpdate = true;
 }
 function updateGrid(t) {
@@ -1283,7 +1293,7 @@ function updateCamera(dt) {
     kp = 1 - Math.exp(-dt * 2);
   } else if (state === 'address') {
     const [dx, dz] = aimDir(aimDrag ? aimDrag.camYaw : yaw), pt = isPutter();   // hold the camera still while the ring is dragged
-    const D = pt ? 3.8 : 5.6, Hc = pt ? 2 : 2.3, L = pt ? 6 : 40, side = pt ? .5 : .7;   // slightly toward the golfer's side
+    const D = pt ? 4 : 5.6, Hc = pt ? 2.4 : 2.3, L = pt ? 6 : 40, side = pt ? -.25 : .7;   // slightly toward the golfer's side
     tgtPos.set(ball.x - dx * D + dz * side, by + Hc, ball.z - dz * D - dx * side);
     const lx = ball.x + dx * L, lz = ball.z + dz * L; tgtLook.set(lx, pt ? H(lx, lz) - .5 : Math.max(H(lx, lz), by) + .4, lz);
   } else if (state === 'flight') {
