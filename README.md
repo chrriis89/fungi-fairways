@@ -6,9 +6,11 @@ A 3D mushroom-forest golf game for iPhone and iPad, built as a web page (no Mac 
 In Safari, Share → **Add to Home Screen** for a full-screen, app-like feel.
 
 ## How to play
+- **Putter ranges:** 15, 30, 60 or 120 ft (full putt on a flat green). The game picks the smallest range that covers the putt; tap the range button in the club panel to change it. 20 ft with the 30 ft putter is about 2/3 power, more uphill, less downhill.
 - **Putting:** drag down for power and sideways to aim (pull right to aim left), then let go. No roll preview: read the break from the grid on the green, where white dots drift downhill along a black grid (faster = steeper). Tap **Move grid** to drag the grid anywhere.
 - **Swing meter (two taps):** the cursor sweeps across the bar. Tap once to lock power. It swings back toward the white line on the left; tap again on the line for a straight shot. Early tap = hook left, late = slice right, miss it entirely = mis-hit.
 - **Camera:** drag up or down in the upper part of the screen to raise or lower the camera for a better look at the hole (near the top of the screen when putting). Resets each shot.
+- **Landing marker:** grab it and drag it anywhere up to the club's max (shown as "yd max" in the club panel); the label shows the exact yardage, so 40 yd with an 80 yd club means about half power.
 - **Aim** by dragging sideways anywhere in the upper part of the screen, or with the ‹ › arrows (or arrow keys). Swing taps only count in the lower third of the screen, near the meter. A flag marker shows where the pin is, and points to it from the screen edge when it's out of view.
 - On the green, distances are shown in feet.
 - Aiming detail: The white ring is the landing zone for a 100% shot with the club in hand (on flat ground, before wind and lie). Carry scales with power: 50% goes half as far.
@@ -20,7 +22,13 @@ In Safari, Share → **Add to Home Screen** for a full-screen, app-like feel.
 - **Wind** is shown top right; the arrow points the way it blows relative to your view.
 - **Flyover** zooms out to show the rest of the hole.
 
-## Prototype: Hole 1 (par 4, ~400 yd dogleg right)
+## Course
+- **Hole 1** (par 4, ~400 yd dogleg right)
+- **Hole 2** (par 3, ~175 yd from an elevated tee, all carry over the crab's pond to a bunkered green)
+
+Pick a male golfer, a female golfer, or a mushroom with arms before each round. The end-of-hole card shows your running total.
+
+### Hole 1 details
 - Giant mushrooms: fly over them, or bounce off their stems and caps
 - Rough, deep rough, bunkers, a pond guarded by a giant crab who eats your ball (+1 stroke), out-of-bounds stakes (+1 stroke)
 - Ball flight with drag, backspin lift, side spin and wind; sloped green with break
