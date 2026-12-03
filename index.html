@@ -130,9 +130,9 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 <div id="done" hidden><div class="card"><h1 id="doneTitle">Par!</h1><p id="doneText">4 strokes on a par 4</p><p id="doneTotal" class="tot"></p><button id="next" type="button">Next hole</button><button id="again" class="ghost" type="button">Replay hole</button></div></div>
 <div id="pick" hidden><div class="sheet"><h2>Choose your golfer</h2>
   <div class="opts">
-    <button type="button" data-c="m"><svg viewBox="0 0 40 48" aria-hidden="true"><circle cx="20" cy="10" r="6" fill="#b98466"/><path d="M13 8a7 6 0 0 1 14 0h4v2H13z" fill="#1f2b45"/><path d="M12 18h16l2 14H10z" fill="#d8d2c6"/><path d="M12 32h7l-1 15h-5zM21 32h7l-1 15h-5z" fill="#262b38"/></svg>Male golfer</button>
-    <button type="button" data-c="f"><svg viewBox="0 0 40 48" aria-hidden="true"><path d="M26 8q6 2 4 12l-3-1q1-6-1-8z" fill="#4a2e1a"/><circle cx="20" cy="10" r="6" fill="#d9a585"/><path d="M13 8a7 6 0 0 1 14 0h4v2H13z" fill="#e9a3b8"/><path d="M12 18h16l2 12H10z" fill="#e9a3b8"/><path d="M10 30h20l2 6H8z" fill="#e8e5df"/><path d="M14 36h4l-1 11h-3zM22 36h4l-1 11h-3z" fill="#d9a585"/></svg>Female golfer</button>
-    <button type="button" data-c="s"><svg viewBox="0 0 40 48" aria-hidden="true"><path d="M3 20a17 15 0 0 1 34 0z" fill="#c22a1c"/><circle cx="12" cy="13" r="2.5" fill="#f6efe0"/><circle cx="22" cy="9" r="3" fill="#f6efe0"/><circle cx="30" cy="15" r="2" fill="#f6efe0"/><path d="M13 20h14l2 26H11z" fill="#efe6d3"/><circle cx="17" cy="26" r="1.8" fill="#111"/><circle cx="23" cy="26" r="1.8" fill="#111"/><path d="M11 30l-7 6M29 30l7 6" stroke="#efe6d3" stroke-width="3.5" stroke-linecap="round"/></svg>Mushroom</button>
+    <button type="button" data-c="m"><svg viewBox="0 0 40 48" aria-hidden="true"><circle cx="20" cy="10" r="6" fill="#b98466"/><path d="M13 8a7 6 0 0 1 14 0h4v2H13z" fill="#1f2b45"/><path d="M12 18h16l2 14H10z" fill="#d8d2c6"/><path d="M12 32h7l-1 15h-5zM21 32h7l-1 15h-5z" fill="#262b38"/></svg>Thomas</button>
+    <button type="button" data-c="f"><svg viewBox="0 0 40 48" aria-hidden="true"><path d="M26 8q6 2 4 12l-3-1q1-6-1-8z" fill="#4a2e1a"/><circle cx="20" cy="10" r="6" fill="#d9a585"/><path d="M13 8a7 6 0 0 1 14 0h4v2H13z" fill="#e9a3b8"/><path d="M12 18h16l2 12H10z" fill="#e9a3b8"/><path d="M10 30h20l2 6H8z" fill="#e8e5df"/><path d="M14 36h4l-1 11h-3zM22 36h4l-1 11h-3z" fill="#d9a585"/></svg>Anna</button>
+    <button type="button" data-c="s"><svg viewBox="0 0 40 48" aria-hidden="true"><path d="M3 20a17 15 0 0 1 34 0z" fill="#c22a1c"/><circle cx="12" cy="13" r="2.5" fill="#f6efe0"/><circle cx="22" cy="9" r="3" fill="#f6efe0"/><circle cx="30" cy="15" r="2" fill="#f6efe0"/><path d="M13 20h14l2 26H11z" fill="#efe6d3"/><circle cx="17" cy="26" r="1.8" fill="#111"/><circle cx="23" cy="26" r="1.8" fill="#111"/><path d="M11 30l-7 6M29 30l7 6" stroke="#efe6d3" stroke-width="3.5" stroke-linecap="round"/></svg>Fun Guy</button>
   </div>
   <button id="pickGo" class="go" type="button">Tee off</button></div></div>
 <div id="loading">Growing mushrooms…</div>
@@ -646,12 +646,23 @@ trailGeo.setAttribute('position', new T.BufferAttribute(trailPos, 3)); trailGeo.
 const trail = new T.Line(trailGeo, new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55 }));
 trail.frustumCulled = false; scene.add(trail);
 let trailN = 0;
-const cupH = H(CUP.x, CUP.z);
+let cupH = H(CUP.x, CUP.z);
 const cupMesh = new T.Mesh(new T.CircleGeometry(CUP_R * .55, 32), new T.MeshBasicMaterial({ color: 0x0b0d08 }));
 cupMesh.position.set(CUP.x, cupH + .006, CUP.z); cupMesh.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), normalAt(CUP.x, CUP.z, new T.Vector3())); scene.add(cupMesh);
 const pole = new T.Mesh(new T.CylinderGeometry(.012, .012, 2.4, 8), new T.MeshStandardMaterial({ color: lin('#f0ede6'), roughness: .4 }));
 pole.position.set(CUP.x, cupH + 1.2, CUP.z); pole.castShadow = true; scene.add(pole);
 const flagPivot = new T.Group(); flagPivot.position.set(CUP.x, cupH + 2.15, CUP.z); scene.add(flagPivot);
+function placeCup() {   // a new pin position each time the hole is played: inner part of the green, on a fairly level spot
+  for (let i = 0; i < 80; i++) {
+    const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * .62;
+    const x = GREEN.x + Math.cos(a) * r * GREEN.rx, z = GREEN.z + Math.sin(a) * r * GREEN.rz;
+    if (normalAt(x, z, V1).y > .9975 || i === 79) { CUP.x = x; CUP.z = z; break; }
+  }
+  cupH = H(CUP.x, CUP.z);
+  cupMesh.position.set(CUP.x, cupH + .006, CUP.z); cupMesh.quaternion.setFromUnitVectors(ZAX0, normalAt(CUP.x, CUP.z, V1));
+  pole.position.set(CUP.x, cupH + 1.2, CUP.z); flagPivot.position.set(CUP.x, cupH + 2.15, CUP.z);
+}
+const ZAX0 = new T.Vector3(0, 0, 1);
 const flagGeo = new T.PlaneGeometry(.7, .48, 12, 1); flagGeo.translate(.35, 0, 0);
 const flagBase = flagGeo.attributes.position.array.slice();
 const flag = new T.Mesh(flagGeo, new T.MeshStandardMaterial({ color: lin('#c8231b'), roughness: .7, side: T.DoubleSide })); flag.castShadow = true; flagPivot.add(flag);
@@ -740,9 +751,9 @@ const hands = piece(SPH, GM.glove, golfer, null, v3(.045, .05, .045));
 const shaft = piece(UNIT, GM.shaft, golfer), gripM = piece(UNIT, GM.grip, golfer);
 const HEADS = { wood: piece(SPH, GM.wood, golfer, null, v3(.062, .03, .052)), iron: piece(new T.BoxGeometry(.035, .05, .11), GM.iron, golfer), putter: piece(new T.BoxGeometry(.03, .028, .11), GM.iron, golfer) };
 const CHARS = {
-  m: { name: 'Male golfer', pal: { skin: '#b98466', shirt: '#e8e4dc', sleeve: '#dcd7cc', pants: '#262b38', cap: '#1f2b45' }, shoulder: .18 },
-  f: { name: 'Female golfer', pal: { skin: '#d9a585', shirt: '#e9a3b8', sleeve: '#e094ab', pants: '#f4f2ee', cap: '#e9a3b8' }, shoulder: .165 },
-  s: { name: 'Mushroom', pal: { skin: '#efe6d3', sleeve: '#efe6d3' }, shoulder: .17 },
+  m: { name: 'Thomas', pal: { skin: '#b98466', shirt: '#e8e4dc', sleeve: '#dcd7cc', pants: '#262b38', cap: '#1f2b45' }, shoulder: .18 },
+  f: { name: 'Anna', pal: { skin: '#d9a585', shirt: '#e9a3b8', sleeve: '#e094ab', pants: '#f4f2ee', cap: '#e9a3b8' }, shoulder: .165 },
+  s: { name: 'Fun Guy', pal: { skin: '#efe6d3', sleeve: '#efe6d3' }, shoulder: .17 },
 };
 let charId = 'm', SHOULDER_X = .18;
 function setCharacter(id) {
@@ -1172,6 +1183,7 @@ function prepareAddress() {
   updateClubUI(); updateHUD(); showHintOnce();
 }
 function reset() {
+  placeCup();
   Object.assign(ball, { x: TEE.x, z: TEE.z, teed: true, spin: 0, side: 0 });
   strokes = 0; flyover = false; ui.fly.textContent = 'Flyover';
   trailN = 0; trailGeo.setDrawRange(0, 0); ballMesh.visible = true;
