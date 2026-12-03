@@ -462,7 +462,8 @@ const gkey = (i, j) => i * 100003 + j;
 function addShroom(x, z, R, type, collide = true, sh = null, y0 = null) {
   const T0 = TYPES[type], g = y0 ?? H(x, z);
   const spots = [];
-  if (T0.spot) for (let k = 0, n = 6 + (rnd() * 8 | 0); k < n; k++) { const th = rr(.08, 1.2), ph = rr(0, 6.283); spots.push([Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph), rr(.05, .12)]); }
+  // spots are [radius on the cap 0-1, angle, size]: fly agarics get many small warts thick in the middle, glow caps a few big spots
+  if (T0.spot) for (let k = 0, n = T0.glow ? 9 + (rnd() * 7 | 0) : 26 + (rnd() * 22 | 0); k < n; k++) { const r = .9 * rnd() ** .75; spots.push([r, rr(0, 6.283), T0.glow ? rr(.045, .085) : rr(.022, .06) * (1.3 - r * .5)]); }
   const m = { x, z, R, type, y0: g, cy: g + (sh ?? R * rr(1.2, 2.0) + 1.5), ch: R * T0.flat * rr(.9, 1.1), sr: R * rr(.2, .27), rot: rr(0, 6.283), spots, wob: 0, phase: rr(0, 6), collide };
   shrooms.push(m);
   if (collide) for (let i = Math.floor((x - R - 1) / CELL); i <= Math.floor((x + R + 1) / CELL); i++)
@@ -588,38 +589,114 @@ const gillTex = canvasTex(512, 512, (g, w, h) => {
   const gr = g.createRadialGradient(256, 256, 30, 256, 256, 256); gr.addColorStop(0, 'rgba(60,40,20,.5)'); gr.addColorStop(.3, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(40,25,10,.3)');
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
 }, true);
+// ---- realistic course mushrooms: each kind has its own cap shape, cap texture and stem ----
+// cap profiles are lathed (spun) from a side outline: underside near the stem -> rim -> top centre, in units of the cap radius
+const KINDS = [
+  { prof: 'dome', cap: ['#7a1106', '#b51d0d', '#dc5520'], under: '#efe7d4', underKind: 'gills', stem: 'white', gloss: .35 },    // fly agaric
+  { prof: 'bun', cap: ['#43260f', '#6a3f1e', '#9a6839'], under: '#d1bd6c', underKind: 'pores', stem: 'porcini', gloss: .06 },   // porcini
+  { prof: 'dome', cap: ['#221340', '#432c7a', '#6f56aa'], under: '#d9d2ee', underKind: 'gills', stem: 'white', gloss: .45 },    // glow cap
+  { prof: 'funnel', cap: ['#c2711a', '#d99430', '#efbb59'], under: '#e6a442', underKind: 'ridges', stem: 'chant', gloss: .05 }, // chanterelle
+];
+function capProfile(kind) {
+  const top = kind === 'dome' ? r => Math.pow(Math.max(0, 1 - r * r), .55) : kind === 'bun' ? r => Math.pow(Math.max(0, 1 - r ** 3), .7) : r => .12 + .62 * Math.pow(r, 1.6);
+  const under = kind === 'dome' ? [[.18, -.03], [.5, -.05], [.85, -.08], [.97, -.11], [1.01, -.03]]
+    : kind === 'bun' ? [[.25, -.1], [.6, -.13], [.9, -.1], [1.02, .03]]
+    : [[.24, -.02], [.5, .22], [.8, .47], [.99, .62], [1.03, .7]];
+  const pts = under.map(([x, y]) => new T.Vector2(x, y)), NS = 18;
+  for (let k = 0; k <= NS; k++) { const r = 1 - k / NS; pts.push(new T.Vector2(Math.max(r, .0005), top(r))); }
+  return { pts, top, rimV: (under.length - 1) / (pts.length - 1) };
+}
+function makeCapGeo(kind) {
+  const P = capProfile(kind), g = new T.LatheGeometry(P.pts, 60), pa = g.attributes.position, amp = kind === 'funnel' ? 2 : 1;
+  for (let k = 0; k < pa.count; k++) {   // irregular, slightly wavy rim
+    const x = pa.getX(k), y = pa.getY(k), z = pa.getZ(k), r = Math.hypot(x, z), a = Math.atan2(z, x), e = Math.min(1, r) ** 2;
+    const n = 1 + amp * e * (.035 * Math.sin(a * 5 + 1) + .02 * Math.sin(a * 11 + 2) + .012 * Math.sin(a * 23));
+    pa.setXYZ(k, x * n, y + amp * e * .03 * Math.sin(a * 7 + .5), z * n);
+  }
+  g.computeVertexNormals(); g.userData = { top: P.top, rimV: P.rimV }; return g;
+}
+const STEM_PROF = {
+  white: [[0, 0], [1.45, .015], [1.68, .07], [1.5, .15], [1.08, .22], [.96, .5], [.9, .71], [1.42, .68], [1.47, .715], [.93, .79], [.84, 1]],   // bulb, then a skirt ring under the cap
+  porcini: [[0, 0], [1.5, .02], [1.78, .14], [1.7, .34], [1.35, .6], [1.04, .86], [.94, 1]],                                              // fat club
+  chant: [[0, 0], [.95, .02], [.92, .3], [1.0, .6], [1.35, .88], [1.9, 1]],                                                               // flares into the funnel
+};
+function makeStemGeo(style) {
+  const g = new T.LatheGeometry(STEM_PROF[style].map(([x, y]) => new T.Vector2(x, y)), 32), pa = g.attributes.position;
+  for (let k = 0; k < pa.count; k++) { const x = pa.getX(k), y = pa.getY(k), z = pa.getZ(k), a = Math.atan2(z, x), n = 1 + .035 * Math.sin(a * 4 + y * 7) + .02 * Math.sin(a * 9); pa.setXYZ(k, x * n, y, z * n); }
+  g.computeVertexNormals(); return g;
+}
+function capTexture(K, rimV) {
+  return canvasTex(1024, 512, (g, w, h) => {
+    const yR = (1 - rimV) * h;   // canvas row of the rim: above it is the cap top (centre at the top edge), below it the underside
+    const gr = g.createLinearGradient(0, 0, 0, yR); gr.addColorStop(0, K.cap[0]); gr.addColorStop(.55, K.cap[1]); gr.addColorStop(1, K.cap[2]);
+    g.fillStyle = gr; g.fillRect(0, 0, w, yR);
+    for (let k = 0; k < 4200; k++) { g.fillStyle = `rgba(${rnd() < .55 ? '20,8,4' : '255,235,215'},${rr(.025, .075)})`; g.beginPath(); g.ellipse(rr(0, w), rr(0, yR), rr(2, 22), rr(1, 7), rr(-.3, .3), 0, 7); g.fill(); }
+    for (let k = 0; k < 2200; k++) { const x = rr(0, w), y = rr(0, yR); g.strokeStyle = `rgba(${rnd() < .6 ? '30,10,4' : '255,240,225'},${rr(.04, .11)})`; g.lineWidth = rr(.4, 1.6); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rr(-2, 2), y + rr(8, 60)); g.stroke(); }
+    g.fillStyle = 'rgba(255,240,220,.16)'; g.fillRect(0, yR - 5, w, 5);
+    g.fillStyle = K.under; g.fillRect(0, yR, w, h - yR);
+    if (K.underKind === 'pores') for (let y = yR + 2; y < h; y += 3) for (let x = (y % 2) * 1.5; x < w; x += 3) { g.fillStyle = `rgba(90,70,20,${rr(.25, .5)})`; g.fillRect(x, y, 1.4, 1.4); }
+    else for (let x = 0; x < w; x += K.underKind === 'gills' ? 2.2 : 5) {   // gills (straight) or chanterelle ridges (forked, wavy)
+      const y0 = yR + (rnd() < .5 ? 0 : rr(0, (h - yR) * .5));
+      g.strokeStyle = `rgba(${K.underKind === 'gills' ? '120,105,80' : '150,80,10'},${rr(.3, .55)})`; g.lineWidth = K.underKind === 'gills' ? rr(.6, 1.2) : rr(1, 2);
+      g.beginPath(); g.moveTo(x, y0); g.bezierCurveTo(x + rr(-3, 3), y0 + 30, x + rr(-3, 3), h - 30, x + rr(-2, 2), h); g.stroke();
+    }
+    const sh = g.createLinearGradient(0, yR, 0, h); sh.addColorStop(0, 'rgba(0,0,0,.05)'); sh.addColorStop(1, 'rgba(20,10,0,.45)');
+    g.fillStyle = sh; g.fillRect(0, yR, w, h - yR);
+  }, true, true);
+}
+const capBumpN = canvasTex(512, 256, (g, w, h) => {
+  g.fillStyle = '#808080'; g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 3000; k++) { const v = rr(95, 165) | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.ellipse(rr(0, w), rr(0, h), rr(.5, 4), rr(.5, 2), 0, 0, 7); g.fill(); }
+  for (let k = 0; k < 900; k++) { const x = rr(0, w), y = rr(0, h); g.strokeStyle = `rgba(${rnd() < .5 ? '60,60,60' : '200,200,200'},.35)`; g.lineWidth = rr(.4, 1); g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + rr(6, 30)); g.stroke(); }
+}, false, true);
+function stemTexture(style) {
+  return canvasTex(256, 1024, (g, w, h) => {   // top of the canvas is the top of the stem
+    const base = { white: ['#f4efe3', '#e9e1cf'], porcini: ['#ece0c4', '#cdb48a'], chant: ['#f0bf62', '#d9952f'] }[style];
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, base[0]); gr.addColorStop(1, base[1]); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 1400; k++) { const x = rr(0, w), y = rr(0, h); g.strokeStyle = `rgba(${rnd() < .5 ? '110,90,60' : '255,255,250'},${rr(.05, .16)})`; g.lineWidth = rr(.4, 1.4); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rr(-1.5, 1.5), y + rr(20, 120)); g.stroke(); }
+    if (style === 'white') for (let k = 0; k < 900; k++) { const x = rr(0, w), y = rr(h * .3, h * .85); g.strokeStyle = `rgba(150,130,95,${rr(.08, .2)})`; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 5, y + 3); g.lineTo(x + 10, y); g.stroke(); }   // snakeskin scales below the ring
+    if (style === 'porcini') for (let k = 0; k < 500; k++) { const x = rr(0, w), y = rr(0, h * .45); g.strokeStyle = 'rgba(255,255,245,.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rr(-6, 6), y + rr(4, 10)); g.stroke(); }   // net pattern
+    const d = g.createLinearGradient(0, h * .84, 0, h); d.addColorStop(0, 'rgba(60,45,25,0)'); d.addColorStop(1, 'rgba(60,45,25,.65)'); g.fillStyle = d; g.fillRect(0, h * .84, w, h * .16);   // soil stain
+  }, true, true);
+}
+const stemBump = canvasTex(128, 512, (g, w, h) => { g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); for (let k = 0; k < 900; k++) { const x = rr(0, w), y = rr(0, h); g.strokeStyle = `rgba(${rnd() < .5 ? '50,50,50' : '210,210,210'},.4)`; g.lineWidth = rr(.4, 1.2); g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + rr(10, 60)); g.stroke(); } }, false, true);
+const capGeos = KINDS.map(K => makeCapGeo(K.prof));
+const stemGeos = { white: makeStemGeo('white'), porcini: makeStemGeo('porcini'), chant: makeStemGeo('chant') };
+const capTexes = KINDS.map((K, k) => capTexture(K, capGeos[k].userData.rimV));
+const stemTexes = { white: stemTexture('white'), porcini: stemTexture('porcini'), chant: stemTexture('chant') };
+const wartGeo = new T.IcosahedronGeometry(1, 1);
+{ const pa = wartGeo.attributes.position; for (let k = 0; k < pa.count; k++) { const f = rr(.7, 1.25); pa.setXYZ(k, pa.getX(k) * f, pa.getY(k) * f * (pa.getY(k) < 0 ? .3 : 1), pa.getZ(k) * f); } wartGeo.computeVertexNormals(); }
+const byKind = KINDS.map((_, k) => shrooms.filter(m => m.type === k));
+const capMeshes = KINDS.map((K, k) => new T.InstancedMesh(capGeos[k], new T.MeshPhysicalMaterial({ map: capTexes[k], bumpMap: capBumpN, bumpScale: .012, roughness: K.gloss > .2 ? .42 : .72, clearcoat: K.gloss, clearcoatRoughness: .45, envMapIntensity: .8, side: T.DoubleSide }), Math.max(1, byKind[k].length)));
+const stemMeshes = KINDS.map((K, k) => new T.InstancedMesh(stemGeos[K.stem], new T.MeshStandardMaterial({ map: stemTexes[K.stem], bumpMap: stemBump, bumpScale: .01, roughness: .78, envMapIntensity: .6 }), Math.max(1, byKind[k].length)));
 const spotTotal = shrooms.reduce((a, m) => a + m.spots.length, 0);
-const capMesh = new T.InstancedMesh(capGeo, new T.MeshStandardMaterial({ map: capTex, bumpMap: capBump, bumpScale: .015, roughness: .55, metalness: 0, envMapIntensity: .7 }), shrooms.length);
-const stemMesh = new T.InstancedMesh(stemGeo, new T.MeshStandardMaterial({ map: stemTex, roughness: .85, envMapIntensity: .6 }), shrooms.length);
-const gillMesh = new T.InstancedMesh(gillGeo, new T.MeshStandardMaterial({ map: gillTex, roughness: .9, side: T.DoubleSide, envMapIntensity: .5 }), shrooms.length);
-const spotMesh = new T.InstancedMesh(spotGeo, new T.MeshStandardMaterial({ roughness: .8, envMapIntensity: .6 }), Math.max(1, spotTotal));
-[capMesh, stemMesh, spotMesh].forEach(m => { m.castShadow = true; m.receiveShadow = true; scene.add(m); });
-gillMesh.receiveShadow = true; scene.add(gillMesh);
-const dummy = new T.Object3D(), M4 = new T.Matrix4(), Q = new T.Quaternion(), V1 = new T.Vector3(), V2 = new T.Vector3(), V3 = new T.Vector3(), UP = new T.Vector3(0, 1, 0), col = new T.Color();
+const spotMesh = new T.InstancedMesh(wartGeo, new T.MeshStandardMaterial({ roughness: .85, envMapIntensity: .6 }), Math.max(1, spotTotal));
+[...capMeshes, ...stemMeshes, spotMesh].forEach(m => { m.castShadow = true; m.receiveShadow = true; scene.add(m); });
+const dummy = new T.Object3D(), M4 = new T.Matrix4(), Q = new T.Quaternion(), Q2 = new T.Quaternion(), V1 = new T.Vector3(), V2 = new T.Vector3(), V3 = new T.Vector3(), UP = new T.Vector3(0, 1, 0), col = new T.Color();
 function placeShroom(m, sq) {
-  const rx = m.R * sq, ry = m.ch * (2 - sq);
-  dummy.rotation.set(0, m.rot, 0);
-  dummy.position.set(m.x, m.cy, m.z); dummy.scale.set(rx, ry, rx); dummy.updateMatrix(); capMesh.setMatrixAt(m.i, dummy.matrix);
-  dummy.position.y = m.cy + 0.01; dummy.scale.set(rx * .93, 1, rx * .93); dummy.updateMatrix(); gillMesh.setMatrixAt(m.i, dummy.matrix);
-  dummy.rotation.set(0, 0, 0);
-  m.spots.forEach(([ux, uy, uz, s], k) => {
-    V1.set(ux / rx, uy / ry, uz / rx).normalize(); Q.setFromUnitVectors(UP, V1);
-    const ss = s * m.R; V3.set(ss, ss * .35, ss * .9);
-    M4.compose(V2.set(m.x + ux * rx * .99, m.cy + uy * ry * .99, m.z + uz * rx * .99), Q, V3); spotMesh.setMatrixAt(m.si + k, M4);
+  const rx = m.R * sq, ry = m.ch * (2 - sq), top = capGeos[m.type].userData.top;
+  dummy.rotation.set(0, m.rot, 0); dummy.position.set(m.x, m.cy, m.z); dummy.scale.set(rx, ry, rx); dummy.updateMatrix(); capMeshes[m.type].setMatrixAt(m.ci, dummy.matrix);
+  m.spots.forEach(([r, a, s], k) => {   // warts sit on the cap surface, tilted to its slope
+    const slope = (top(Math.min(1, r + .01)) - top(Math.max(0, r - .01))) / .02 * ry / rx;
+    V1.set(-slope * Math.cos(a), 1, -slope * Math.sin(a)).normalize(); Q.setFromUnitVectors(UP, V1).multiply(Q2.setFromAxisAngle(UP, a * 7));
+    const ss = s * m.R; V3.set(ss, ss * .5, ss * .85);
+    M4.compose(V2.set(m.x + Math.cos(a) * r * rx * .985, m.cy + top(r) * ry * .975, m.z + Math.sin(a) * r * rx * .985), Q, V3); spotMesh.setMatrixAt(m.si + k, M4);
   });
 }
+function markShroomsDirty() { capMeshes.forEach(c => { c.instanceMatrix.needsUpdate = true; }); spotMesh.instanceMatrix.needsUpdate = true; }
 {
   let si = 0;
-  shrooms.forEach((m, i) => {
+  byKind.forEach(list => list.forEach((m, ci) => { m.ci = ci; }));
+  shrooms.forEach(m => {
     const Ty = TYPES[m.type];
-    m.i = i; m.si = si; si += m.spots.length;
-    col.copy(lin(Ty.cap)).offsetHSL(rr(-.015, .015), rr(-.05, .03), rr(-.03, .03)); capMesh.setColorAt(i, col);
-    m.spots.forEach((_, k) => { col.copy(lin(Ty.spot)); if (Ty.glow) col.multiplyScalar(4); spotMesh.setColorAt(m.si + k, col); });
-    dummy.rotation.set(0, m.rot, 0); dummy.position.set(m.x, m.y0 - .4, m.z); dummy.scale.set(m.sr, m.cy - m.y0 + .4, m.sr); dummy.updateMatrix(); stemMesh.setMatrixAt(i, dummy.matrix);
-    stemMesh.setColorAt(i, col.setRGB(1, 1, 1).offsetHSL(0, 0, rr(-.08, 0)));
-    gillMesh.setColorAt(i, col.setRGB(1, 1, 1));
+    m.si = si; si += m.spots.length;
+    capMeshes[m.type].setColorAt(m.ci, col.setRGB(1, 1, 1).offsetHSL(rr(-.012, .012), rr(-.06, .02), rr(-.06, .03)));
+    m.spots.forEach((_, k) => { col.copy(lin(Ty.spot)).offsetHSL(0, 0, rr(-.05, .02)); if (Ty.glow) col.multiplyScalar(4); spotMesh.setColorAt(m.si + k, col); });
+    dummy.rotation.set(0, m.rot, 0); dummy.position.set(m.x, m.y0 - .4, m.z); dummy.scale.set(m.sr, m.cy - m.y0 + .4, m.sr); dummy.updateMatrix();
+    stemMeshes[m.type].setMatrixAt(m.ci, dummy.matrix); stemMeshes[m.type].setColorAt(m.ci, col.setRGB(1, 1, 1).offsetHSL(0, 0, rr(-.06, 0)));
     placeShroom(m, 1);
   });
+  KINDS.forEach((_, k) => { if (!byKind[k].length) capMeshes[k].count = stemMeshes[k].count = 0; });
   if (!spotTotal) spotMesh.count = 0;
 }
 { // out-of-bounds stakes
@@ -768,16 +845,15 @@ limb(piece(TAPER, GM.hair, headG), v3(0, -.01, -.12), v3(0, -.17, -.17), .035);
 piece(new T.CylinderGeometry(.155, .215, .22, 28, 1, true), GM.pants, golfer, v3(0, .87, -.05));
 // the mushroom golfer: a stalk body that bends at the waist, a fly-agaric cap for a head, and arms
 buildList = mushParts;
-const MM = { stem: new T.MeshStandardMaterial({ map: stemTex, roughness: .8, envMapIntensity: .6 }), cap: new T.MeshStandardMaterial({ map: capTex, bumpMap: capBump, bumpScale: .01, color: lin('#c22a1c'), roughness: .5, envMapIntensity: .7 }),
+const MM = { stem: new T.MeshStandardMaterial({ map: stemTex, roughness: .8, envMapIntensity: .6 }), cap: new T.MeshPhysicalMaterial({ map: capTexes[0], bumpMap: capBumpN, bumpScale: .008, roughness: .42, clearcoat: .35, clearcoatRoughness: .45, envMapIntensity: .8, side: T.DoubleSide }),
   gill: new T.MeshStandardMaterial({ map: gillTex, roughness: .9, side: T.DoubleSide }), spot: gmat('#f6efe0', .7), eye: gmat('#fbfbf8', .25), pupil: gmat('#0c0c0c', .3), cheek: gmat('#e98a8a', .8) };
 piece(new T.CylinderGeometry(.21, .27, 1.02, 32), MM.stem, golfer, v3(0, .51, -.05));
 for (const sx of [-1, 1]) piece(SPH, MM.stem, golfer, v3(sx * .14, .05, .08), v3(.09, .06, .13));
 piece(new T.CylinderGeometry(.19, .21, .62, 32), MM.stem, spine, v3(0, .28, 0));
 piece(SPH, MM.stem, spine, v3(0, 0, 0), v3(.21, .1, .21));
-const mCap = piece(capGeo, MM.cap, spine, v3(0, .6, -.02), v3(.46, .32, .46)); mCap.rotation.x = -.25;
-const mGill = piece(gillGeo, MM.gill, spine, v3(0, .605, -.02), v3(.43, 1, .43)); mGill.rotation.x = -.25;
+const mCap = piece(capGeos[0], MM.cap, spine, v3(0, .62, -.02), v3(.46, .34, .46)); mCap.rotation.x = -.25;
 for (const [a, b, r] of [[0, .2, .07], [1.3, .6, .06], [2.5, .9, .05], [3.6, .5, .065], [4.8, .75, .055], [5.7, .35, .05], [.7, 1.05, .045], [3.1, 1.1, .05]])
-  piece(SPH, MM.spot, mCap, v3(Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)), v3(r / .46, r * .4 / .32, r / .46));
+  piece(SPH, MM.spot, mCap, v3(Math.sin(b) * .9 * Math.cos(a), capGeos[0].userData.top(Math.sin(b) * .9) * .97, Math.sin(b) * .9 * Math.sin(a)), v3(r / .46, r * .4 / .34, r / .46));
 for (const sx of [-1, 1]) {
   piece(SPH, MM.eye, spine, v3(sx * .075, .45, .185), v3(.05, .06, .035));
   piece(SPH, MM.pupil, spine, v3(sx * .075, .45, .216), v3(.024, .03, .012));
@@ -1537,15 +1613,27 @@ function step(dt) {
 }
 
 // ================= aim preview =================
+const AIM_SEG = 64, aimPos = new Float32Array(AIM_SEG * 18), aimGeo = new T.BufferGeometry();
+aimGeo.setAttribute('position', new T.BufferAttribute(aimPos, 3));
+const aimLine = new T.Mesh(aimGeo, new T.MeshBasicMaterial({ color: lin('#ffd23f'), transparent: true, opacity: .95, depthWrite: false, side: T.DoubleSide }));
+aimLine.renderOrder = 6; aimLine.frustumCulled = false; aimLine.visible = false; scene.add(aimLine);
+function buildAimLine(dx, dz, L) {   // straight on the ground along the aim; it does not bend with the break
+  const w = .02, px = -dz * w, pz = dx * w;
+  for (let k = 0; k < AIM_SEG; k++) {
+    const a = .08 + (L - .08) * k / AIM_SEG, b = .08 + (L - .08) * (k + 1) / AIM_SEG;
+    const ax = ball.x + dx * a, az = ball.z + dz * a, bx = ball.x + dx * b, bz = ball.z + dz * b, ay = H(ax, az) + .018, by = H(bx, bz) + .018;
+    aimPos.set([ax - px, ay, az - pz, ax + px, ay, az + pz, bx + px, by, bz + pz, ax - px, ay, az - pz, bx + px, by, bz + pz, bx - px, by, bz - pz], k * 18);
+  }
+  aimGeo.attributes.position.needsUpdate = true;
+}
 const ZAX = new T.Vector3(0, 0, 1);
 function updatePreview() {
-  dots.visible = ring.visible = target.visible = false;
-  if (state !== 'address') return;
+  dots.visible = ring.visible = target.visible = aimLine.visible = false;
+  if (state !== 'address' || picking) return;
   const club = CLUBS[clubI], [dx, dz] = aimDir(yaw + (putt ? putt.yawOff : 0));
   if (club.putter) {   // straight aim line only: the break has to be read from the grid
-    let n = 0;
-    for (let i = 1; i <= 12; i++) { const x = ball.x + dx * i * .25, z = ball.z + dz * i * .25; dotPos[n * 3] = x; dotPos[n * 3 + 1] = H(x, z) + .02; dotPos[n * 3 + 2] = z; n++; }
-    dots.material.size = .06; dots.visible = true; dotGeo.setDrawRange(0, n); dotGeo.attributes.position.needsUpdate = true;
+    // the line's length is the putt's power as a flat-green distance: it grows and shrinks as you drag; a short stub shows the aim before you drag
+    buildAimLine(dx, dz, putt && putt.p > .02 ? Math.max(.3, putt.p * PUTTER.carry) : Math.min(1.2, PUTTER.carry)); aimLine.visible = true;
     return;
   }
   // landing zone: where a 100% shot with this club carries on flat ground (before wind, lie and slope)
@@ -1680,7 +1768,7 @@ function frame(now) {
     if (m.wob < .01) { m.wob = 0; placeShroom(m, 1); wobbling.delete(m); }
     else placeShroom(m, 1 + .1 * m.wob * Math.sin(now / 45 + m.phase));
   }
-  if (wobbling.size || wasWobbling) capMesh.instanceMatrix.needsUpdate = gillMesh.instanceMatrix.needsUpdate = spotMesh.instanceMatrix.needsUpdate = true;
+  if (wobbling.size || wasWobbling) markShroomsDirty();
   wasWobbling = wobbling.size > 0;
   { const a = flag.geometry.attributes.position, t = now / 1000; for (let i = 0; i < a.count; i++) { const x = flagBase[i * 3]; a.setZ(i, Math.sin(x * 9 - t * 6) * .05 * x); } a.needsUpdate = true; }
   { const t = now / 1000, gy = H(camPos.x, camPos.z);   // drifting spores around the camera
