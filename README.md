@@ -7,7 +7,7 @@ In Safari, Share → **Add to Home Screen** for a full-screen, app-like feel.
 
 ## How to play
 - **Putter ranges:** 15, 30, 60 or 120 ft (full putt on a flat green). The game picks the smallest range that covers the putt; tap the range button in the club panel to change it. 20 ft with the 30 ft putter is about 2/3 power, more uphill, less downhill.
-- **Putting:** drag down for power and sideways to aim (pull right to aim left), then let go. No roll preview: read the break from the grid on the green, where white dots drift downhill along a black grid (faster = steeper). Tap **Move grid** to drag the grid anywhere.
+- **Putting:** drag down for power and sideways to aim (pull right to aim left), then let go. No roll preview: read the break from the grid on the green, where white dots drift downhill along a black grid (faster = steeper). The grid runs from your ball to the end of the putter's range, with a white line and feet label at each quarter.
 - **Swing meter (two taps):** the cursor sweeps across the bar. Tap once to lock power. It swings back toward the white line on the left; tap again on the line for a straight shot. Early tap = hook left, late = slice right, miss it entirely = mis-hit.
 - **Camera:** drag up or down in the upper part of the screen to raise or lower the camera for a better look at the hole (near the top of the screen when putting). Resets each shot.
 - **Landing marker:** grab it and drag it anywhere up to the club's max (shown as "yd max" in the club panel); the label shows the exact yardage, so 40 yd with an 80 yd club means about half power.
