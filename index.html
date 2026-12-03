@@ -139,7 +139,6 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
   <button id="pickGo" class="go" type="button">Tee off</button></div></div>
 <div id="loading">Growing mushrooms…</div>
 <script src="vendor/three.min.js"></script>
-<script src="vendor/RGBELoader.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -148,7 +147,8 @@ else loadAssets().then(start, err => { console.warn('Photo assets unavailable, u
 // Photo sky (Poly Haven, CC0) for the backdrop, its HDR version for lighting, and photo grass and sand for ground detail
 function loadAssets() {
   const tl = new THREE.TextureLoader(), img = u => new Promise((res, rej) => tl.load(u, res, undefined, rej));
-  const hdr = new Promise((res, rej) => new THREE.RGBELoader().setDataType(THREE.UnsignedByteType).load('assets/sky_1k.hdr', res, undefined, rej));
+  // sky_env.png holds the HDR sky as raw RGBE bytes (colour + shared exponent in the alpha channel)
+  const hdr = img('assets/sky_env.png').then(t => { t.encoding = THREE.RGBEEncoding; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; });
   return Promise.all([img('assets/sky.jpg'), hdr, img('assets/grass.jpg'), img('assets/sand.jpg')]).then(([sky, env, grass, sand]) => ({ sky, env, grass, sand }));
 }
 
