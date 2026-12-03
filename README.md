@@ -34,5 +34,6 @@ Pick Thomas, Anna, or Fun Guy (a mushroom with arms) before each round. The pin 
 - Ball flight with drag, backspin lift, side spin and wind; sloped green with break
 
 ## Tech
+Photo sky, HDR lighting and grass and sand textures from Poly Haven (CC0); see `assets/CREDITS.md`. The game falls back to a drawn sky if they can't load.
 Plain HTML + [three.js r128](https://threejs.org) (bundled in `vendor/`, MIT licence). No build step.
 Blue daytime sky (custom shader) with a high sun, physically based lighting with image-based light from the sky, ACES tone mapping, 3D grass around the ball, procedural textures (no image assets).

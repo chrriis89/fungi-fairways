@@ -51,6 +51,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 #pin{position:fixed;left:0;top:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:2px;will-change:transform}
 .pinIcon{width:34px;height:34px;border-radius:50%;background:var(--panel);border:1.5px solid rgba(255,255,255,.75);display:grid;place-items:center;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .pinIcon svg{width:22px;height:22px}
+#pinElev{font-size:12px;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.8);white-space:nowrap;margin-top:-2px}
 #pinDist{font-size:13px;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.8);white-space:nowrap}
 #pinArrow{position:absolute;left:50%;top:17px;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:11px solid #fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 .gridLbl{position:fixed;left:0;top:0;pointer-events:none;font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9);white-space:nowrap}
@@ -125,7 +126,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
   <div id="club" class="chip"><b id="clubName">Driver</b><small id="clubCarry">250 yd carry</small><button id="puttRange" type="button" hidden>30 ft putter</button><div class="row"><button id="clubPrev" type="button" aria-label="Previous club">‹</button><button id="clubNext" type="button" aria-label="Next club">›</button></div></div>
 </div>
 <div id="dist" class="chip" hidden><b id="distNum">0</b><span> yd</span><small id="distSub">Height 0 yd</small></div>
-<div id="pin" hidden><div class="pinIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v18" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M9 4h10l-3 3.6 3 3.6H9z" fill="#e0382c"/></svg></div><small id="pinDist"></small><i id="pinArrow"></i></div>
+<div id="pin" hidden><div class="pinIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v18" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M9 4h10l-3 3.6 3 3.6H9z" fill="#e0382c"/></svg></div><small id="pinDist"></small><small id="pinElev"></small><i id="pinArrow"></i></div>
 <div id="tgtLbl" hidden><b id="tgtYd">0</b> yd</div>
 <div id="toast"></div>
 <div id="done" hidden><div class="card"><h1 id="doneTitle">Par!</h1><p id="doneText">4 strokes on a par 4</p><p id="doneTotal" class="tot"></p><button id="next" type="button">Next hole</button><button id="again" class="ghost" type="button">Replay hole</button></div></div>
@@ -138,13 +139,20 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
   <button id="pickGo" class="go" type="button">Tee off</button></div></div>
 <div id="loading">Growing mushrooms…</div>
 <script src="vendor/three.min.js"></script>
+<script src="vendor/RGBELoader.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
 if (!window.THREE) $('loading').textContent = 'Could not load the 3D engine. Check your connection and reload.';
-else setTimeout(start, 30);
+else loadAssets().then(start, err => { console.warn('Photo assets unavailable, using drawn sky', err); start(null); });
+// Photo sky (Poly Haven, CC0) for the backdrop, its HDR version for lighting, and photo grass and sand for ground detail
+function loadAssets() {
+  const tl = new THREE.TextureLoader(), img = u => new Promise((res, rej) => tl.load(u, res, undefined, rej));
+  const hdr = new Promise((res, rej) => new THREE.RGBELoader().setDataType(THREE.UnsignedByteType).load('assets/sky_1k.hdr', res, undefined, rej));
+  return Promise.all([img('assets/sky.jpg'), hdr, img('assets/grass.jpg'), img('assets/sand.jpg')]).then(([sky, env, grass, sand]) => ({ sky, env, grass, sand }));
+}
 
-function start() {
+function start(AS) {
 const T = THREE, DEG = Math.PI / 180;
 const lin = h => new T.Color(h).convertSRGBToLinear();
 
@@ -182,12 +190,12 @@ const FW = catmull(HOLE.fw, 14);
 
 // blade: grass height (yd) for 3D blades; sink: how far the ball settles into the lie (yd)
 const SURF = {
-  tee:     { name: 'Tee box',    pow: [1, 1],     spin: 1,   e: .3, f: .3, R: 3.2, grip: .7,  blade: .03, sink: .004, col: '#5d8d37' },
-  fairway: { name: 'Fairway',    pow: [.97, 1],   spin: 1,   e: .25, f: .3, R: 3.2, grip: .7,  blade: .035, sink: .008, col: '#5a8934' },
-  fringe:  { name: 'Fringe',     pow: [.94, .98], spin: .9,  e: .16, f: .4, R: 3.6, grip: .8,  blade: .05, sink: .012, col: '#55843a' },
-  green:   { name: 'Green',      pow: [1, 1],     spin: 1,   e: .16, f: .45, R: 1.5, grip: 1.2,   blade: 0,   sink: .002, col: '#5f9440' },
-  rough:   { name: 'Rough',      pow: [.8, .9],   spin: .6,  e: .07, f: .6, R: 6.5, grip: .3,  blade: .11, sink: .024, col: '#4a742f' },
-  deep:    { name: 'Deep rough', pow: [.6, .75],  spin: .35, e: .04, f: .75, R: 11,  grip: .15, blade: .2,  sink: .036, col: '#3f6529' },
+  tee:     { name: 'Tee box',    pow: [1, 1],     spin: 1,   e: .3, f: .3, R: 3.2, grip: .7,  blade: .03, sink: .004, col: '#4f8a2c' },
+  fairway: { name: 'Fairway',    pow: [.97, 1],   spin: 1,   e: .25, f: .3, R: 3.2, grip: .7,  blade: .035, sink: .008, col: '#4c8630' },
+  fringe:  { name: 'Fringe',     pow: [.94, .98], spin: .9,  e: .16, f: .4, R: 3.6, grip: .8,  blade: .05, sink: .012, col: '#4a8032' },
+  green:   { name: 'Green',      pow: [1, 1],     spin: 1,   e: .16, f: .45, R: 1.5, grip: 1.2,   blade: 0,   sink: .002, col: '#4f9236' },
+  rough:   { name: 'Rough',      pow: [.8, .9],   spin: .6,  e: .07, f: .6, R: 6.5, grip: .3,  blade: .11, sink: .024, col: '#3f6c27' },
+  deep:    { name: 'Deep rough', pow: [.6, .75],  spin: .35, e: .04, f: .75, R: 11,  grip: .15, blade: .2,  sink: .036, col: '#365d22' },
   sand:    { name: 'Bunker',     pow: [.55, .7],  spin: .5,  e: .02, f: .88, R: 14,  grip: .2,  blade: 0,   sink: .02,  col: '#d6c49b' },
   water:   { name: 'Water' }, ob: { name: 'Out of bounds' },
 };
@@ -301,12 +309,14 @@ const renderer = new T.WebGLRenderer({ canvas: glc, antialias: true, powerPrefer
 let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(pixelRatio);
 renderer.outputEncoding = T.sRGBEncoding;
-renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.78;
+renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = AS ? 0.66 : 0.78;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
 const scene = new T.Scene();
 const camera = new T.PerspectiveCamera(50, 1, 0.03, 4000);
-const SUN = new T.Vector3(-0.38, 0.82, -0.43).normalize();   // high afternoon sun, front-left of the tee
-const HAZE = lin('#b7cde0');
+// with the photo sky, the sun direction is where the sun sits in that photo after the sky is turned by SKY_ROT
+const SKY_ROT = 1.696;
+const SUN = (AS ? new T.Vector3(-0.444, 0.742, -0.502) : new T.Vector3(-0.38, 0.82, -0.43)).normalize();   // high afternoon sun, front-left of the tee
+const HAZE = lin(AS ? '#a3abbb' : '#b7cde0');
 const skyMat = new T.ShaderMaterial({
   uniforms: { sunDir: { value: SUN }, zenith: { value: lin('#1d5cc4') }, mid: { value: lin('#4f8fde') }, horizon: { value: lin('#bfd8ec') }, glow: { value: lin('#fff3d8') }, core: { value: lin('#ffffff') } },
   vertexShader: 'varying vec3 vDir; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vDir = wp.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * wp; }',
@@ -325,16 +335,23 @@ const skyMat = new T.ShaderMaterial({
     }`,
   side: T.BackSide, depthWrite: false, fog: false,
 });
-const sky = new T.Mesh(new T.SphereGeometry(1, 48, 24), skyMat);
+let sky;
+if (AS) {
+  AS.sky.encoding = T.sRGBEncoding; AS.sky.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  sky = new T.Mesh(new T.SphereGeometry(1, 64, 32), new T.MeshBasicMaterial({ map: AS.sky, side: T.BackSide, depthWrite: false, fog: false, toneMapped: false }));
+  sky.rotation.y = SKY_ROT;
+} else sky = new T.Mesh(new T.SphereGeometry(1, 48, 24), skyMat);
 sky.scale.setScalar(3000); sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
-scene.fog = new T.FogExp2(HAZE, 0.0012);
-{ // image-based lighting from the dusk sky
-  const pm = new T.PMREMGenerator(renderer), sc = new T.Scene(), s2 = new T.Mesh(new T.SphereGeometry(1, 32, 16), skyMat);
+scene.fog = new T.FogExp2(HAZE, AS ? 0.0009 : 0.0012);
+{ // image-based lighting from the sky itself
+  const pm = new T.PMREMGenerator(renderer), sc = new T.Scene();
+  const s2 = AS ? new T.Mesh(new T.SphereGeometry(1, 32, 16), new T.MeshBasicMaterial({ map: AS.env, side: T.BackSide })) : new T.Mesh(new T.SphereGeometry(1, 32, 16), skyMat);
+  if (AS) s2.rotation.y = SKY_ROT;
   s2.scale.setScalar(40); sc.add(s2);
   scene.environment = pm.fromScene(sc, 0, 0.1, 100).texture; pm.dispose();
 }
-scene.add(new T.HemisphereLight(lin('#c4dcff'), lin('#4f5f34'), 0.55));
-const sun = new T.DirectionalLight(lin('#fff3e2'), 3.0);
+scene.add(new T.HemisphereLight(lin('#c4dcff'), lin('#4f5f34'), AS ? 0.3 : 0.55));
+const sun = new T.DirectionalLight(lin('#fff3e2'), AS ? 2.6 : 3.0);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 500 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
@@ -373,6 +390,7 @@ for (let i = 0; i < SPORES; i++) sporeSeed.push([rr(0, 60), rr(0, 18), rr(0, 60)
 const sporeGeo = new T.BufferGeometry(); sporeGeo.setAttribute('position', new T.BufferAttribute(sporePos, 3));
 const spores = new T.Points(sporeGeo, new T.PointsMaterial({ map: glowTex, size: .16, color: lin('#fff4dc'), blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .85 }));
 spores.frustumCulled = false; scene.add(spores);
+if (AS) { clouds.visible = false; halo.visible = false; spores.visible = false; }   // the photo has real clouds and sun
 
 // ================= ground =================
 function fwOutline(g, w) {
@@ -412,7 +430,7 @@ function paintGround() {
   strokeFW(g, (FW_HALF + 1.2) * 2, '#527f31');
   strokeFW(g, FW_HALF * 2, SURF.fairway.col);
   g.save(); fwOutline(g, FW_HALF); g.clip();
-  for (let z = EXT.z0; z < EXT.z1; z += 14) { g.fillStyle = 'rgba(235,255,200,.055)'; g.fillRect(EXT.x0, z, W, 7); g.fillStyle = 'rgba(0,30,0,.04)'; g.fillRect(EXT.x0, z + 7, W, 7); }
+  for (let z = EXT.z0; z < EXT.z1; z += 14) { g.fillStyle = 'rgba(235,255,200,.085)'; g.fillRect(EXT.x0, z, W, 7); g.fillStyle = 'rgba(0,30,0,.07)'; g.fillRect(EXT.x0, z + 7, W, 7); }
   blotch(g, 400, ['rgba(120,140,60,.12)', 'rgba(30,60,20,.12)'], EXT.x0, EXT.z0, EXT.x1, EXT.z1, 2, 8);
   g.restore();
   g.fillStyle = SURF.tee.col; g.fillRect(TEE.x - 6, TEE.z - 4.5, 12, 9);
@@ -484,12 +502,32 @@ const detailTex = canvasTex(256, 256, (g) => {   // fine turf grain, tiled ~1 pe
 detailTex.anisotropy = maxAniso;
 const TW = EXT.x1 - EXT.x0, TD = EXT.z1 - EXT.z0;
 const terrainMat = new T.MeshStandardMaterial({ map: groundTex, roughness: .95, metalness: 0, envMapIntensity: .55 });
+const sandMask = canvasTex(256, 512, (g, w, h) => {   // where the ground uses the sand photo instead of grass
+  const sc = w / TW; g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.setTransform(sc, 0, 0, sc, -EXT.x0 * sc, -EXT.z0 * sc);
+  g.fillStyle = '#fff'; for (const b of BUNKERS) { g.beginPath(); g.ellipse(b.x, b.z, b.rx * .97, b.rz * .97, 0, 0, 7); g.fill(); }
+}, false);
+if (AS) for (const t of [AS.grass, AS.sand]) { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = maxAniso; }
 terrainMat.onBeforeCompile = sh => {
   sh.uniforms.detailMap = { value: detailTex };
-  sh.fragmentShader = 'uniform sampler2D detailMap;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-    float d1 = texture2D(detailMap, vUv * vec2(${TW}.0, ${TD}.0) * 1.3).r;
-    float d2 = texture2D(detailMap, vUv * vec2(${TW}.0, ${TD}.0) * 0.17).r;
-    diffuseColor.rgb *= 0.66 + 0.62 * d1 * (0.8 + 0.4 * d2);`);
+  if (!AS) {
+    sh.fragmentShader = 'uniform sampler2D detailMap;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float d1 = texture2D(detailMap, vUv * vec2(${TW}.0, ${TD}.0) * 1.3).r;
+      float d2 = texture2D(detailMap, vUv * vec2(${TW}.0, ${TD}.0) * 0.17).r;
+      diffuseColor.rgb *= 0.66 + 0.62 * d1 * (0.8 + 0.4 * d2);`);
+    return;
+  }
+  // photo detail: the painted course colours stay, real grass and sand photos add the fine variation
+  Object.assign(sh.uniforms, { grassMap: { value: AS.grass }, sandMap: { value: AS.sand }, sandMask: { value: sandMask } });
+  sh.fragmentShader = 'uniform sampler2D detailMap; uniform sampler2D grassMap; uniform sampler2D sandMap; uniform sampler2D sandMask;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    vec2 wuv = vUv * vec2(${TW}.0, ${TD}.0);
+    vec3 g1 = pow(texture2D(grassMap, wuv * .42).rgb, vec3(2.2));
+    vec3 g2 = pow(texture2D(grassMap, wuv * .071 + .37).rgb, vec3(2.2));
+    vec3 gd = mix(g1, g2, .4) / vec3(.3211, .2357, .1018);
+    gd = mix(vec3(dot(gd, vec3(.3, .59, .11))), gd, .28);
+    float d1 = texture2D(detailMap, wuv * 1.6).r;
+    vec3 sd = pow(texture2D(sandMap, wuv * .3).rgb, vec3(2.2)) / vec3(.2989, .2216, .1265);
+    float sm = texture2D(sandMask, vUv).r;
+    diffuseColor.rgb *= mix(clamp(gd, .35, 1.8) * (.86 + .28 * d1), mix(vec3(dot(sd, vec3(.3, .59, .11))), sd, .5), sm);`);
 };
 {
   const tg = new T.PlaneGeometry(TW, TD, Math.round(TW / 1.5), Math.round(TD / 1.5));
@@ -1594,6 +1632,7 @@ function updatePin() {
   const x0 = 34, x1 = w - 34, y0 = 120, y1 = h * SWING_ZONE - 20;
   const inside = !behind && x >= x0 && x <= x1 && y >= y0 && y <= y1;
   pinDist.textContent = pinText();
+  { const dh = Math.round((cupH - ball.y) * 3); $('pinElev').textContent = Math.abs(dh) >= 1 ? `${dh > 0 ? '▲' : '▼'} ${Math.abs(dh)} ft` : ''; }
   if (inside) { pinArrow.style.display = 'none'; pinEl.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; return; }
   const cx = w / 2, cy = (y0 + y1) / 2, dx = x - cx, dy = y - cy;            // pin the marker to the edge, pointing at the flag
   const k = Math.min(dx ? Math.abs(((dx > 0 ? x1 : x0) - cx) / dx) : 1e9, dy ? Math.abs(((dy > 0 ? y1 : y0) - cy) / dy) : 1e9, 1);
