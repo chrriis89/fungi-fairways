@@ -33,6 +33,8 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 #wind svg{width:26px;height:26px;fill:#fff8ec}
 #fly{position:fixed;top:calc(env(safe-area-inset-top,0px) + 62px);right:max(10px,env(safe-area-inset-right,0px));background:var(--panel);border:1px solid rgba(255,248,236,.25);border-radius:999px;padding:8px 14px;min-height:40px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .aim{position:fixed;top:44%;width:50px;height:62px;border-radius:18px;border:1px solid rgba(255,248,236,.3);background:var(--panel);font-size:34px;line-height:1;display:grid;place-items:center;padding:0 0 4px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#boostChip{position:fixed;top:calc(env(safe-area-inset-top,0px) + 62px);left:max(10px,env(safe-area-inset-left,0px));padding:8px 14px;border-radius:999px;font-weight:700;color:#1a1620;pointer-events:none;background:linear-gradient(90deg,#ff6b6b,#ffd93d,#6bff8a,#6bd4ff,#c56bff);background-size:200% 100%;animation:rb 2.5s linear infinite;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+@keyframes rb{to{background-position:200% 0}}
 #gridBtn{position:fixed;top:calc(env(safe-area-inset-top,0px) + 62px);left:max(10px,env(safe-area-inset-left,0px));background:var(--panel);border:1px solid rgba(255,248,236,.25);border-radius:999px;padding:8px 14px;min-height:40px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 #gridBtn.on{background:#f2d14b;color:#1a1620;border-color:#f2d14b}
 #aimL{left:max(8px,env(safe-area-inset-left,0px))}
@@ -128,6 +130,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 <div id="dist" class="chip" hidden><b id="distNum">0</b><span> yd</span><small id="distSub">Height 0 yd</small></div>
 <div id="pin" hidden><div class="pinIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v18" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M9 4h10l-3 3.6 3 3.6H9z" fill="#e0382c"/></svg></div><small id="pinDist"></small><small id="pinElev"></small><i id="pinArrow"></i></div>
 <div id="tgtLbl" hidden><b id="tgtYd">0</b> yd</div>
+<div id="boostChip" hidden>Rainbow shot ready</div>
 <div id="toast"></div>
 <div id="done" hidden><div class="card"><h1 id="doneTitle">Par!</h1><p id="doneText">4 strokes on a par 4</p><p id="doneTotal" class="tot"></p><button id="next" type="button">Next hole</button><button id="again" class="ghost" type="button">Replay hole</button></div></div>
 <div id="pick" hidden><div class="sheet"><h2>Choose your golfer</h2>
@@ -168,13 +171,15 @@ const HOLES = [
     cup: P(700, 345), green: [...P(662, 382), 30, 24], pond: [...P(745, 1250), 34, 22],
     bunkers: [[852, 470, 15, 10], [498, 296, 14, 9], [298, 1330, 13, 20], [618, 655, 12, 8]].map(([X, Y, rx, rz]) => [...P(X, Y), rx, rz]),
     fw: [[500, 2120], [495, 1850], [450, 1550], [432, 1300], [520, 1030], [662, 800], [700, 560], [662, 382]].map(([X, Y]) => P(X, Y)),
-    shrooms: [[598, 1125, 9, 0], [330, 905, 7, 2], [830, 880, 7, 1], [470, 520, 6, 0], [880, 300, 6, 3], [390, 1720, 6, 3]].map(([X, Y, R, t]) => [...P(X, Y), R, t]) },
+    shrooms: [[598, 1125, 9, 0], [330, 905, 7, 2], [830, 880, 7, 1], [470, 520, 6, 0], [880, 300, 6, 3], [390, 1720, 6, 3]].map(([X, Y, R, t]) => [...P(X, Y), R, t]),
+    powerUps: [[212, -7], [262, 8]] },
   { par: 3, seed: 7741, nShrooms: 130, fwHalf: 15, tilt: [-.04, .03], teeLift: 3, teeBlend: 3.6,   // elevated tee, all carry over the crab's pond
     bound: { x0: -75, x1: 75, z0: -262, z1: 45 }, ext: { x0: -110, x1: 110, z0: -340, z1: 100 },
     cup: [12, -176], green: [8, -172, 22, 17], pond: [2, -98, 38, 28],
     bunkers: [[-21, -170, 7, 6], [30, -187, 9, 5], [27, -156, 7, 4.5]],
     fw: [[0, 30], [0, -20], [3, -60], [5, -110], [7, -150], [8, -172]],
-    shrooms: [[36, -176, 8, 0], [-36, -150, 7, 2], [62, -100, 9, 1], [-62, -95, 8, 3], [-22, -40, 6, 0], [26, -30, 5, 3]] },
+    shrooms: [[36, -176, 8, 0], [-36, -150, 7, 2], [62, -100, 9, 1], [-62, -95, 8, 3], [-22, -40, 6, 0], [26, -30, 5, 3]],
+    powerUps: [[134, -6], [144, 7]] },
 ];
 const holeHash = location.hash.match(/^#hole-(\d+)(?:-s(\d+))?(?:-c([mfs]))?$/), HASH_CHAR = holeHash && holeHash[3];
 const HOLE_I = holeHash ? Math.max(0, Math.min(HOLES.length - 1, +holeHash[1] - 1)) : 0, PRIOR = holeHash && holeHash[2] ? +holeHash[2] : 0;
@@ -187,6 +192,7 @@ const POND = { x: HOLE.pond[0], z: HOLE.pond[1], rx: HOLE.pond[2], rz: HOLE.pond
 const BUNKERS = HOLE.bunkers.map(([x, z, rx, rz]) => ({ x, z, rx, rz }));
 const FW_HALF = HOLE.fwHalf;
 const FW = catmull(HOLE.fw, 14);
+let GREEN_SCALE = 1;   // 1.25 while the rainbow power-up is in effect
 
 // blade: grass height (yd) for 3D blades; sink: how far the ball settles into the lie (yd)
 const SURF = {
@@ -294,7 +300,7 @@ function surfAt(x, z) {
   if (x < BOUND.x0 || x > BOUND.x1 || z < BOUND.z0 || z > BOUND.z1) return 'ob';
   if (inPond(x, z)) return 'water';
   for (const b of BUNKERS) if (inE(b, x, z)) return 'sand';
-  if (inE(GREEN, x, z)) return 'green';
+  if (((x - GREEN.x) / (GREEN.rx * GREEN_SCALE)) ** 2 + ((z - GREEN.z) / (GREEN.rz * GREEN_SCALE)) ** 2 < 1) return 'green';
   if (inE(GREEN, x, z, 3)) return 'fringe';
   if (Math.abs(x - TEE.x) < 6 && Math.abs(z - TEE.z) < 4.5) return 'tee';
   const fd = fwDist(x, z);
@@ -768,6 +774,118 @@ cupMesh.position.set(CUP.x, cupH + .006, CUP.z); cupMesh.quaternion.setFromUnitV
 const pole = new T.Mesh(new T.CylinderGeometry(.012, .012, 2.4, 8), new T.MeshStandardMaterial({ color: lin('#f0ede6'), roughness: .4 }));
 pole.position.set(CUP.x, cupH + 1.2, CUP.z); pole.castShadow = true; scene.add(pole);
 const flagPivot = new T.Group(); flagPivot.position.set(CUP.x, cupH + 2.15, CUP.z); scene.add(flagPivot);
+// ================= rainbow power-up =================
+function fwPointAt(d, off) {   // point d yards along the fairway from the tee, shifted off yards to the right
+  let k = 0, best = 1e9;
+  FW.forEach(([x, z], i) => { const q = Math.hypot(x - TEE.x, z - TEE.z); if (q < best) { best = q; k = i; } });
+  let acc = 0;
+  for (let i = k; i < FW.length - 1; i++) {
+    const [ax, az] = FW[i], [bx, bz] = FW[i + 1], l = Math.hypot(bx - ax, bz - az);
+    if (acc + l >= d || i === FW.length - 2) { const t = Math.min(1, (d - acc) / l), tx = (bx - ax) / l, tz = (bz - az) / l; return [ax + (bx - ax) * t - tz * off, az + (bz - az) * t + tx * off]; }
+    acc += l;
+  }
+}
+const boost = { s: 'none', got: false, trail: false };   // s: none | ready (next shot) | active (this shot) | linger (ball rests on the big green)
+const items = (HOLE.powerUps || []).map(([d, off]) => {
+  const [x, z] = fwPointAt(d, off), g = new T.Group(), y0 = H(x, z);
+  const gem = new T.Mesh(new T.OctahedronGeometry(.75, 0), new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .6, roughness: .15, metalness: .3, flatShading: true }));
+  gem.scale.y = 1.4; gem.castShadow = true;
+  const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xffffff, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .9 })); halo.scale.setScalar(4.2);
+  const ringM = new T.Mesh(new T.TorusGeometry(1.3, .06, 8, 48), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 }));
+  const beam = new T.Mesh(new T.CylinderGeometry(.35, .35, 30, 16, 1, true), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .16, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+  beam.position.y = 13;   // a faint light column so it can be spotted from the tee
+  g.add(gem, halo, ringM, beam); g.position.set(x, y0 + 2.2, z); scene.add(g);
+  return { x, z, y0, g, gem, halo, ringM, beam, taken: false, ph: Math.random() * 6 };
+});
+const sparks = { pts: null, t: -1 };
+{
+  const N = 80, pos = new Float32Array(N * 3), cols = new Float32Array(N * 3), geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('color', new T.BufferAttribute(cols, 3));
+  sparks.pts = new T.Points(geo, new T.PointsMaterial({ size: .5, map: glowTex, vertexColors: true, blending: T.AdditiveBlending, depthWrite: false, transparent: true }));
+  sparks.pts.visible = false; sparks.pts.frustumCulled = false; scene.add(sparks.pts); sparks.v = []; sparks.N = N;
+}
+function burst(x, y, z) {
+  const a = sparks.pts.geometry.attributes; sparks.v = []; sparks.t = 0; sparks.pts.visible = true;
+  for (let k = 0; k < sparks.N; k++) {
+    a.position.setXYZ(k, x, y, z); col.setHSL(k / sparks.N, 1, .6); a.color.setXYZ(k, col.r, col.g, col.b);
+    const u = Math.random() * 2 - 1, th = Math.random() * 6.283, r = Math.sqrt(1 - u * u), sp = 4 + Math.random() * 6;
+    sparks.v.push([r * Math.cos(th) * sp, u * sp + 3, r * Math.sin(th) * sp]);
+  }
+  a.color.needsUpdate = true;
+}
+function collectItems() {
+  for (const it of items) {
+    if (it.taken) continue;
+    if (Math.hypot(ball.x - it.x, ball.z - it.z) < 3.2 && ball.y - it.y0 < 7) {
+      it.taken = true; it.g.visible = false; boost.got = true;
+      burst(it.x, it.y0 + 2.2, it.z); sfx.powerUp();
+      toast('Rainbow power-up!<small>Next shot: a bigger, rainbow green</small>', 1800);
+    }
+  }
+}
+// shimmering rainbow overlay on the green, 25% wider in every direction
+const rbU = { uT: { value: 0 }, uCup: { value: new T.Vector2() }, uC: { value: new T.Vector2(GREEN.x, GREEN.z) }, uR: { value: new T.Vector2(GREEN.rx * 1.25, GREEN.rz * 1.25) } };
+const rbGreen = (() => {
+  const RG = 28, SG = 72, pos = [], idx = [];
+  for (let i = 0; i <= RG; i++) for (let j = 0; j <= SG; j++) {
+    const r = i / RG, a = j / SG * 6.283, x = GREEN.x + Math.cos(a) * r * GREEN.rx * 1.25, z = GREEN.z + Math.sin(a) * r * GREEN.rz * 1.25;
+    pos.push(x, H(x, z) + .012, z);
+  }
+  for (let i = 0; i < RG; i++) for (let j = 0; j < SG; j++) { const a = i * (SG + 1) + j, b = a + SG + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  const m = new T.Mesh(g, new T.ShaderMaterial({ uniforms: rbU, transparent: true, depthWrite: false, side: T.DoubleSide,
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uT; uniform vec2 uCup; uniform vec2 uC; uniform vec2 uR; varying vec2 vP;
+      vec3 hue(float h){ return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
+      void main(){
+        vec2 q = (vP - uC) / uR; float r = length(q);
+        if (r > 1.0 || distance(vP, uCup) < .3) discard;
+        float h = atan(q.y, q.x) / 6.2832 + r * .8 - uT * .18;
+        float shimmer = .5 + .5 * sin(vP.x * 3.1 + uT * 4.0) * sin(vP.y * 2.7 - uT * 3.3);
+        float edge = smoothstep(1.0, .93, r);
+        gl_FragColor = vec4(mix(hue(h), vec3(1.0), shimmer * .35), (.38 + shimmer * .22) * edge + (1.0 - edge) * .0);
+        if (r > .96) gl_FragColor = vec4(1.0, 1.0, 1.0, .85);
+      }` }));
+  m.renderOrder = 2; m.frustumCulled = false; m.visible = false; scene.add(m); return m;
+})();
+// rainbow ribbon behind the ball on a powered-up shot
+const rbTrailPos = new Float32Array(TRAIL_N * 6), rbTrailCol = new Float32Array(TRAIL_N * 6), rbTrailGeo = new T.BufferGeometry();
+rbTrailGeo.setAttribute('position', new T.BufferAttribute(rbTrailPos, 3)); rbTrailGeo.setAttribute('color', new T.BufferAttribute(rbTrailCol, 3));
+{ const idx = []; for (let k = 0; k < TRAIL_N - 1; k++) idx.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2); rbTrailGeo.setIndex(idx); }
+const rbTrail = new T.Mesh(rbTrailGeo, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .92, side: T.DoubleSide, depthWrite: false, fog: false, toneMapped: false }));
+rbTrail.frustumCulled = false; rbTrail.visible = false; rbTrail.renderOrder = 7; scene.add(rbTrail);
+const TA = new T.Vector3(), TB = new T.Vector3(), TC = new T.Vector3();
+function updateBoostFx(dt, t) {
+  for (const it of items) if (!it.taken) {
+    it.g.position.y = it.y0 + 2.2 + Math.sin(t * 1.8 + it.ph) * .3;
+    it.g.scale.setScalar(clamp(camera.position.distanceTo(it.g.position) / 45, 1, 4));   // stays visible from the tee
+    it.gem.rotation.y += dt * 1.6; it.ringM.rotation.set(1.2 + Math.sin(t + it.ph) * .3, t * .8, 0);
+    col.setHSL((t * .15 + it.ph) % 1, 1, .55); it.gem.material.emissive.copy(col); it.halo.material.color.copy(col); it.ringM.material.color.copy(col); it.beam.material.color.copy(col);
+  }
+  if (sparks.t >= 0) {
+    sparks.t += dt; const a = sparks.pts.geometry.attributes.position;
+    for (let k = 0; k < sparks.N; k++) { const v = sparks.v[k]; v[1] -= 9 * dt; a.setXYZ(k, a.getX(k) + v[0] * dt, a.getY(k) + v[1] * dt, a.getZ(k) + v[2] * dt); }
+    a.needsUpdate = true; sparks.pts.material.opacity = Math.max(0, 1 - sparks.t / 1.3);
+    if (sparks.t > 1.3) { sparks.t = -1; sparks.pts.visible = false; }
+  }
+  const on = boost.s === 'ready' || boost.s === 'active' || boost.s === 'linger';
+  rbGreen.visible = on; rbU.uT.value = t; rbU.uCup.value.set(CUP.x, CUP.z);
+  $('boostChip').hidden = !(boost.s === 'ready' && state === 'address' && !picking);
+  rbTrail.visible = boost.trail && trailN > 1; trail.visible = !rbTrail.visible;
+  if (rbTrail.visible) {   // a camera-facing ribbon through the trail points, hue cycling along its length
+    for (let k = 0; k < trailN; k++) {
+      const i0 = Math.max(0, k - 1), i1 = Math.min(trailN - 1, k + 1);
+      TA.set(trailPos[i1 * 3] - trailPos[i0 * 3], trailPos[i1 * 3 + 1] - trailPos[i0 * 3 + 1], trailPos[i1 * 3 + 2] - trailPos[i0 * 3 + 2]);
+      TB.set(trailPos[k * 3], trailPos[k * 3 + 1], trailPos[k * 3 + 2]);
+      TC.subVectors(camera.position, TB); TA.cross(TC).normalize();
+      const w = Math.min(.55, .08 + TC.length() * .01) * (k / trailN * .7 + .3);
+      rbTrailPos.set([TB.x + TA.x * w, TB.y + TA.y * w, TB.z + TA.z * w, TB.x - TA.x * w, TB.y - TA.y * w, TB.z - TA.z * w], k * 6);
+      col.setHSL(((k * .045 - t * .5) % 1 + 1) % 1, 1, .5).convertSRGBToLinear(); rbTrailCol.set([col.r, col.g, col.b, col.r, col.g, col.b], k * 6);
+    }
+    rbTrailGeo.setDrawRange(0, (trailN - 1) * 6); rbTrailGeo.attributes.position.needsUpdate = rbTrailGeo.attributes.color.needsUpdate = true;
+  }
+}
+function setBoost(st) { boost.s = st; GREEN_SCALE = st === 'ready' || st === 'active' || st === 'linger' ? 1.25 : 1; }
 function placeCup() {   // a new pin position each time the hole is played: inner part of the green, on a fairly level spot
   for (let i = 0; i < 80; i++) {
     const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * .62;
@@ -1199,6 +1317,7 @@ const sfx = {
   cup: () => { tone(500, 260, .12, 'triangle', .3); tone(660, 660, .12, 'sine', .2, .18); tone(880, 880, .18, 'sine', .2, .3); tone(1320, 1320, .3, 'sine', .18, .44); },
   splash: () => noise(.6, .5, 900),
   lip: () => tone(900, 500, .05, 'square', .08),
+  powerUp: () => [523, 659, 784, 1047, 1319].forEach((f, k) => tone(f, f * 1.01, .22, 'triangle', .16, k * .07)),
   snip: () => { noise(.03, .25, 3500); tone(1800, 900, .03, 'square', .05); },
   chomp: () => { noise(.12, .45, 1800); tone(260, 90, .18, 'sawtooth', .12); },
   emerge: () => noise(.5, .3, 600),
@@ -1310,6 +1429,8 @@ function showHintOnce() {
 }
 function prepareAddress() {
   ball.mode = 'rest'; ball.vx = ball.vy = ball.vz = 0; ball.y = H(ball.x, ball.z);
+  if (boost.s === 'active') setBoost(surfAt(ball.x, ball.z) === 'green' ? 'linger' : 'none');   // the big green stays only if the ball finished on it
+  if (boost.got) { boost.got = false; setBoost('ready'); }
   lie = ball.teed ? 'tee' : surfAt(ball.x, ball.z);
   if (lie === 'tee' && !ball.teed) lie = 'fairway';
   yaw = yawTo(CUP.x, CUP.z);
@@ -1321,6 +1442,7 @@ function prepareAddress() {
 }
 function reset() {
   placeCup();
+  setBoost('none'); boost.got = false; boost.trail = false; items.forEach(it => { it.taken = false; it.g.visible = true; });
   Object.assign(ball, { x: TEE.x, z: TEE.z, teed: true, spin: 0, side: 0 });
   strokes = 0; flyover = false; ui.fly.textContent = 'Flyover';
   trailN = 0; trailGeo.setDrawRange(0, 0); ballMesh.visible = true;
@@ -1483,6 +1605,7 @@ function hitShot(p, side, msg, yawOff = 0) {
   computeSlope();
   lastPos = { x: ball.x, z: ball.z, teed: ball.teed };
   shotStart = { x: ball.x, z: ball.z };
+  if (boost.s === 'ready') { setBoost('active'); boost.trail = true; } else { boost.trail = false; if (boost.s === 'linger') setBoost('none'); }
   strokes++; flyover = false; ui.fly.textContent = 'Flyover';
   if (club.putter) {
     const [dx, dz] = aimDir(yaw + yawOff), v0 = Math.sqrt(2 * SURF.green.R * club.carry * p) * (lie === 'green' || lie === 'fringe' ? 1 : .8);
@@ -1578,7 +1701,7 @@ function step(dt) {
     ball.vx += A[0] * dt; ball.vy += A[1] * dt; ball.vz += A[2] * dt;
     ball.x += ball.vx * dt; ball.y += ball.vy * dt; ball.z += ball.vz * dt;
     ball.spin *= Math.exp(-dt / 7); airTime += dt;
-    collideShrooms(true);
+    collideShrooms(true); collectItems();
     if (ball.y <= WATER_Y && inPond(ball.x, ball.z)) return penalty('water');
     const gh = H(ball.x, ball.z);
     if (ball.y <= gh) {
@@ -1606,7 +1729,7 @@ function step(dt) {
       if (!lipCool) { const a = (Math.random() < .5 ? -1 : 1) * (.3 + Math.random() * .3), c = Math.cos(a), sn = Math.sin(a); [ball.vx, ball.vz] = [(ball.vx * c - ball.vz * sn) * .6, (ball.vx * sn + ball.vz * c) * .6]; lipCool = .3; sfx.lip(); }
     } else if (cd < 1 && sp < 1.8) { ball.vx += cdx / cd * 1.4 * dt; ball.vz += cdz / cd * 1.4 * dt; }
     ball.x += ball.vx * dt; ball.z += ball.vz * dt; ball.y = H(ball.x, ball.z);
-    collideShrooms(false);
+    collideShrooms(false); collectItems();
     rollTime += dt;
     if ((sp < .06 && G * Math.sqrt(Math.max(0, 1 - N.y * N.y)) < S.R) || rollTime > 30) settle();
   }
@@ -1783,6 +1906,7 @@ function frame(now) {
   updateCamera(dt);
   placeBall();
   updateCrab(dt);
+  updateBoostFx(dt, now / 1000);
   if (state === 'address') placeGolfer();
   updateSwing(dt, now);
   updateGrid(now / 1000);
@@ -1817,7 +1941,7 @@ if (picking) ui.hint.style.opacity = 0;
 camPos.set(ball.x, ball.y + 3, ball.z + 6);
 window.__game = { get state() { return state; }, get meter() { return meter; }, get ball() { return ball; }, get strokes() { return strokes; }, get club() { return CLUBS[clubI].name; }, tap: swingTap, cam: camera, ballMesh, swing,
   putt(p) { if (state === 'address' && isPutter()) hitShot(p, 0, null); },
-  place(x, z) { Object.assign(ball, { x, z, teed: false }); prepareAddress(); }, cup: CUP, pond: POND, set timeScale(v) { timeScale = v; },
+  place(x, z) { Object.assign(ball, { x, z, teed: false }); prepareAddress(); }, cup: CUP, pond: POND, items, boost, set timeScale(v) { timeScale = v; },
   splashAt(x, z) { lastPos = { x: ball.x, z: ball.z, teed: ball.teed }; shotStart = { x: ball.x, z: ball.z }; Object.assign(ball, { x, z, teed: false }); state = 'flight'; penalty('water'); } };
 requestAnimationFrame(t => { last = t; frame(t); $('loading').hidden = true; });
 }

@@ -23,6 +23,8 @@ In Safari, Share → **Add to Home Screen** for a full-screen, app-like feel.
 - **Flyover** zooms out to show the rest of the hole.
 
 ## Course
+**Rainbow power-ups:** glowing crystals float over the fairway (a light column marks each one from the tee). Hit one with the ball and your next shot gets a shimmering rainbow green 25% wider in every direction, plus a rainbow trail. If that shot finishes on the big green, it stays until your next stroke.
+
 - **Hole 1** (par 4, ~400 yd dogleg right)
 - **Hole 2** (par 3, ~175 yd from an elevated tee, all carry over the crab's pond to a bunkered green)
 
