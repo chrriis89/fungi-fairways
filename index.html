@@ -716,6 +716,7 @@ function markShroomsDirty() { capMeshes.forEach(c => { c.instanceMatrix.needsUpd
 
 // ================= 3D grass around the ball =================
 const TUFTS = 9000, GRASS_RADIUS = 9;
+let grassN = 0;
 const tuftGeo = (() => {
   const pos = [], colr = [], nrm = [];
   for (let b = 0; b < 6; b++) {
@@ -752,7 +753,7 @@ function buildGrass(cx, cz) {
     col.copy(lin(S.col)).offsetHSL(rr(-.02, .02), rr(-.05, .05), rr(-.04, .06)); grass.setColorAt(n, col);
     n++;
   }
-  grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
+  grassN = n; grass.count = Math.floor(n * (typeof QUALITY !== 'undefined' ? QUALITY[qLevel].grass : 1)); grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
 }
 
 // ================= ball, tee, flag, aim markers =================
@@ -1472,9 +1473,10 @@ function dragRing(e, moveDist) {
 const TV2 = new T.Vector3();
 function markerScreen() { TV2.copy(target.position).project(camera); return [(TV2.x + 1) / 2 * innerWidth, (1 - TV2.y) / 2 * innerHeight, TV2.z < 1]; }
 function doSwing(p, side, msg) { startDownswing(() => hitShot(p, side, msg)); }
-function swingTap() {
+function swingTap(ts) {
   unlockAudio();
   if (state !== 'address' || isPutter()) return;
+  if (ts !== undefined && meter.phase !== 'done') meter.pos = meterAt(ts);
   hintShown.swing = true; ui.hint.style.opacity = 0;
   if (meter.phase === 'power') {
     meter.power = meterPower();
@@ -1496,7 +1498,7 @@ glc.addEventListener('pointerdown', e => {
   unlockAudio();
   if (state !== 'address') return;
   if (!isPutter()) {
-    if (e.clientY > innerHeight * SWING_ZONE) return swingTap();
+    if (e.clientY > innerHeight * SWING_ZONE) return swingTap(e.timeStamp);
     // upper screen: drag sideways to move the landing zone, up or down to raise or lower the camera
     aimDrag = { id: e.pointerId, camYaw: yaw, sx: e.clientX, sy: e.clientY, lift0: camLift, mode: null, canAim: meter.phase === 'power' && swing.phase === 'addr' };
     if (aimDrag.canAim && target.visible) {   // grabbing the landing marker itself moves it in distance as well as direction
@@ -1551,7 +1553,7 @@ ui.gridBtn.onclick = () => {
   ui.meterMsg.textContent = gridMove ? 'Drag on the green to move the grid' : 'Drag down for power, sideways to aim';
 };
 addEventListener('keydown', e => {
-  if (e.code === 'Space') { e.preventDefault(); swingTap(); }
+  if (e.code === 'Space') { e.preventDefault(); swingTap(e.timeStamp); }
   if (state === 'address' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { yaw += (e.code === 'ArrowLeft' ? -1 : 1) * (isPutter() ? .25 : 1) * DEG; updateLieUI(); }
 });
 document.addEventListener('gesturestart', e => e.preventDefault());
@@ -1575,6 +1577,13 @@ $('clubNext').onclick = () => cycleClub(1);
 ui.fly.onclick = () => { flyover = !flyover; ui.fly.textContent = flyover ? 'Back to ball' : 'Flyover'; };
 $('again').onclick = reset;
 
+const meterHist = [];   // [time, position] of the meter as drawn on recent frames
+function meterAt(ts) {
+  const now = performance.now();
+  if (!(ts > now - 3000 && ts <= now + 5) || !meterHist.length) return meter.pos;
+  for (let k = meterHist.length - 1; k >= 0; k--) if (meterHist[k][0] <= ts) return meterHist[k][1];
+  return meterHist[0][1];
+}
 function updateMeter(dt) {
   if (state !== 'address') { ui.meterWrap.style.opacity = state === 'flight' ? .5 : 0; return; }
   ui.meterWrap.style.opacity = 1;
@@ -1596,6 +1605,7 @@ function updateMeter(dt) {
   ui.fill.style.width = (Math.max(meter.pos, MZ) * 100) + '%';
   ui.cur.style.left = (meter.pos * 100) + '%';
   ui.meterPct.textContent = Math.round(shown * 100) + '%';
+  meterHist.push([performance.now(), meter.pos]); if (meterHist.length > 90) meterHist.shift();
 }
 
 // ================= shots and physics =================
@@ -1862,12 +1872,36 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
-let last = performance.now(), acc = 0, perfT = 0, perfN = 0, degraded = false, timeScale = 1;
+let last = performance.now(), acc = 0, timeScale = 1;
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+const QUALITY = [   // resolution, shadow detail and grass density, best first
+  { pr: DPR, shadow: 2048, grass: 1 }, { pr: Math.min(DPR, 1.5), shadow: 2048, grass: .7 }, { pr: Math.min(DPR, 1.15), shadow: 1024, grass: .45 },
+  { pr: Math.min(DPR, .9), shadow: 1024, grass: .25 }, { pr: Math.min(DPR, .7), shadow: 512, grass: .12 } ];
+let qLevel = 0, qT = 0, qN = 0, qGood = 0, qCooldown = 0;
+function applyQuality(l) {
+  qLevel = l; const Q = QUALITY[l];
+  pixelRatio = Q.pr; renderer.setPixelRatio(pixelRatio); resize();
+  if (sun.shadow.mapSize.x !== Q.shadow) { sun.shadow.mapSize.set(Q.shadow, Q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  grass.count = Math.floor(grassN * Q.grass);
+}
+function adaptQuality(rawDt) {
+  if (document.hidden || rawDt > 1.5) return;   // ignore pauses (app switching, the picker opening)
+  qT += rawDt; qN++; qCooldown -= rawDt;
+  if (qT < 1.5) return;
+  const avg = qT / qN; qT = qN = 0;
+  if (qCooldown > 0) return;
+  if (avg > 1 / 40 && qLevel < QUALITY.length - 1) { applyQuality(qLevel + 1); qGood = 0; qCooldown = 1.5; }
+  else if (avg < 1 / 56) { if (++qGood >= 4 && qLevel > 0) { applyQuality(qLevel - 1); qGood = 0; qCooldown = 3; } }
+  else qGood = 0;
+}
 function frame(now) {
+  requestAnimationFrame(frame);
+  try { frameBody(now); } catch (err) { if (!frame.warned) { frame.warned = true; console.error('Frame error (game keeps running):', err); } }
+}
+function frameBody(now) {
   const rawDt = (now - last) / 1000, dt = Math.min(.05, rawDt) * timeScale; last = now;
   timeU.value = now / 1000;
-  // drop resolution once if the device struggles
-  if (!degraded) { perfT += rawDt; perfN++; if (perfT > 4) { if (perfT / perfN > 1 / 28) { degraded = true; pixelRatio = Math.max(1, pixelRatio * .7); renderer.setPixelRatio(pixelRatio); resize(); } perfT = perfN = 0; } }
+  adaptQuality(rawDt);
   if (state === 'flight') { acc += dt; while (acc >= 1 / 240 && state === 'flight') { step(1 / 240); acc -= 1 / 240; } } else acc = 0;
   if (state === 'flight' && ball.mode === 'air' && trailN < TRAIL_N) { trailPos[trailN * 3] = ball.x; trailPos[trailN * 3 + 1] = ball.y + BALL_VIS; trailPos[trailN * 3 + 2] = ball.z; trailN++; trailGeo.setDrawRange(0, trailN); trailGeo.attributes.position.needsUpdate = true; }
   if (state === 'settle' || state === 'penalty') {
@@ -1924,7 +1958,6 @@ function frame(now) {
     ui.distSub.textContent = ball.carry == null ? `Height ${Math.max(0, Math.round(ball.y - H(ball.x, ball.z)))} yd` : `Carry ${Math.round(ball.carry)} yd`;
   } else if (state !== 'flight' && state !== 'settle') ui.dist.hidden = true;
   renderer.render(scene, camera);
-  requestAnimationFrame(frame);
 }
 let picking = false;
 {
@@ -1939,9 +1972,9 @@ let picking = false;
 reset();
 if (picking) ui.hint.style.opacity = 0;
 camPos.set(ball.x, ball.y + 3, ball.z + 6);
-window.__game = { get state() { return state; }, get meter() { return meter; }, get ball() { return ball; }, get strokes() { return strokes; }, get club() { return CLUBS[clubI].name; }, tap: swingTap, cam: camera, ballMesh, swing,
+window.__game = { get state() { return state; }, get meter() { return meter; }, get ball() { return ball; }, get strokes() { return strokes; }, get club() { return CLUBS[clubI].name; }, tap: swingTap, cam: camera, ballMesh, swing, meterHist, get quality() { return qLevel; }, set quality(l) { applyQuality(l); },
   putt(p) { if (state === 'address' && isPutter()) hitShot(p, 0, null); },
-  place(x, z) { Object.assign(ball, { x, z, teed: false }); prepareAddress(); }, cup: CUP, pond: POND, items, boost, set timeScale(v) { timeScale = v; },
+  place(x, z) { Object.assign(ball, { x, z, teed: false }); prepareAddress(); }, cup: CUP, pond: POND, items, boost, setBoost, green: GREEN, set timeScale(v) { timeScale = v; },
   splashAt(x, z) { lastPos = { x: ball.x, z: ball.z, teed: ball.teed }; shotStart = { x: ball.x, z: ball.z }; Object.assign(ball, { x, z, teed: false }); state = 'flight'; penalty('water'); } };
 requestAnimationFrame(t => { last = t; frame(t); $('loading').hidden = true; });
 }
