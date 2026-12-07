@@ -33,6 +33,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 #wind svg{width:26px;height:26px;fill:#fff8ec}
 #fly{position:fixed;top:calc(env(safe-area-inset-top,0px) + 62px);right:max(10px,env(safe-area-inset-right,0px));background:var(--panel);border:1px solid rgba(255,248,236,.25);border-radius:999px;padding:8px 14px;min-height:40px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .aim{position:fixed;top:44%;width:50px;height:62px;border-radius:18px;border:1px solid rgba(255,248,236,.3);background:var(--panel);font-size:34px;line-height:1;display:grid;place-items:center;padding:0 0 4px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#hb{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .6s;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(70,0,0,.55) 80%,rgba(40,0,0,.85) 100%)}
 #boostChip{position:fixed;top:calc(env(safe-area-inset-top,0px) + 62px);left:max(10px,env(safe-area-inset-left,0px));padding:8px 14px;border-radius:999px;font-weight:700;color:#1a1620;pointer-events:none;background:linear-gradient(90deg,#ff6b6b,#ffd93d,#6bff8a,#6bd4ff,#c56bff);background-size:200% 100%;animation:rb 2.5s linear infinite;box-shadow:0 2px 10px rgba(0,0,0,.3)}
 @keyframes rb{to{background-position:200% 0}}
 #gridBtn{position:fixed;top:calc(env(safe-area-inset-top,0px) + 62px);left:max(10px,env(safe-area-inset-left,0px));background:var(--panel);border:1px solid rgba(255,248,236,.25);border-radius:999px;padding:8px 14px;min-height:40px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
@@ -130,6 +131,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 <div id="dist" class="chip" hidden><b id="distNum">0</b><span> yd</span><small id="distSub">Height 0 yd</small></div>
 <div id="pin" hidden><div class="pinIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v18" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M9 4h10l-3 3.6 3 3.6H9z" fill="#e0382c"/></svg></div><small id="pinDist"></small><small id="pinElev"></small><i id="pinArrow"></i></div>
 <div id="tgtLbl" hidden><b id="tgtYd">0</b> yd</div>
+<div id="hb"></div>
 <div id="boostChip" hidden>Rainbow shot ready</div>
 <div id="toast"></div>
 <div id="done" hidden><div class="card"><h1 id="doneTitle">Par!</h1><p id="doneText">4 strokes on a par 4</p><p id="doneTotal" class="tot"></p><button id="next" type="button">Next hole</button><button id="again" class="ghost" type="button">Replay hole</button></div></div>
@@ -1484,7 +1486,7 @@ function swingTap(ts) {
     meter.phase = 'acc';
     ui.lock.hidden = false; ui.lock.style.left = (meter.pos * 100) + '%';
     ui.meterMsg.textContent = 'Tap on the white line';
-    sfx.lock(); startBackswing(meter.power);
+    sfx.lock(); startBackswing(meter.power); meter.lockT = performance.now();
   } else if (meter.phase === 'acc') {
     const e = meter.pos - MZ;
     let side = 0, msg;
@@ -1574,7 +1576,49 @@ $('puttRange').onclick = () => {   // step through short, medium, long and extra
   $('puttRange').textContent = `${PUTT_FT[puttRangeI]} ft putter`;
 };
 $('clubNext').onclick = () => cycleClub(1);
-ui.fly.onclick = () => { flyover = !flyover; ui.fly.textContent = flyover ? 'Back to ball' : 'Flyover'; };
+const fly = { px: 0, pz: 0, zoom: 1, dragging: false };
+function setFlyover(on) { flyover = on; ui.fly.textContent = on ? 'Back to ball' : 'Flyover'; if (on) { fly.px = fly.pz = 0; fly.zoom = 1; } }
+ui.fly.onclick = () => setFlyover(!flyover);
+// Two fingers anywhere on the course: drag to glide around in the flyover view, pinch to zoom.
+// These listeners sit on window in the capture phase so a second finger never reaches the swing/aim/putt handlers.
+const touches = new Map(); let multi = null;
+const centroid = () => { let x = 0, y = 0; touches.forEach(t => { x += t.x; y += t.y; }); return [x / touches.size, y / touches.size]; };
+const spread = () => { const v = [...touches.values()]; return Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y) || 1; };
+addEventListener('pointerdown', e => {
+  if (e.target !== glc) return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size < 2) return;
+  e.stopPropagation();
+  if (!multi) {   // undo whatever the first finger started
+    aimDrag = null; gridDrag = null;
+    if (putt && !putt.released) { putt = null; swing.phase = 'addr'; }
+    if (meter.phase === 'acc' && performance.now() - meter.lockT < 400) { meter.phase = 'power'; ui.lock.hidden = true; swing.phase = 'addr'; ui.meterMsg.textContent = 'Tap to set power'; }
+    if (!flyover) setFlyover(true);
+  }
+  const [cx, cy] = centroid(); multi = { cx, cy, d: spread() }; fly.dragging = true;
+}, true);
+addEventListener('pointermove', e => {
+  if (!touches.has(e.pointerId)) return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (!multi) return;
+  e.stopPropagation();
+  if (touches.size < 2) return;
+  const [cx, cy] = centroid(), d = spread(), dx = cx - multi.cx, dy = cy - multi.cy;
+  const k = camera.position.distanceTo(camLook) / innerHeight * 1.1;   // yards per pixel at the look point
+  const fx = Math.sin(camYaw), fz = -Math.cos(camYaw);                  // flat forward and right of the view
+  fly.px += (fz * dx + fx * dy) * k; fly.pz += (-fx * dx + fz * dy) * k;   // the ground follows your fingers
+  fly.px = clamp(fly.px, -250, 250); fly.pz = clamp(fly.pz, -300, 300);
+  fly.zoom = clamp(fly.zoom * multi.d / d, .25, 2.5);
+  multi = { cx, cy, d };
+}, true);
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => {
+  if (!touches.has(e.pointerId)) return;
+  touches.delete(e.pointerId);
+  if (!multi) return;
+  e.stopPropagation();
+  if (touches.size === 1) { const [cx, cy] = centroid(); multi = { cx, cy, d: 1 }; }
+  if (touches.size === 0) { multi = null; fly.dragging = false; }
+}, true);
 $('again').onclick = reset;
 
 const meterHist = [];   // [time, position] of the meter as drawn on recent frames
@@ -1630,6 +1674,7 @@ function hitShot(p, side, msg, yawOff = 0) {
     sfx.hit(p);
   }
   if (msg) toast(msg, 1000);
+  hb.eligible = !club.putter && Math.hypot(CUP.x - ball.x, CUP.z - ball.z) >= 50; hb.checkT = 0; hb.pred = null;
   ball.teed = false; rollTime = airTime = 0; ball.firstBounce = true; if (club.putter) ball.bite = 0; ball.carry = null; if (club.putter) ball.back = 0;
   trailN = 0; trailGeo.setDrawRange(0, 0);
   state = 'flight'; ring.visible = false; dots.visible = false;
@@ -1663,6 +1708,7 @@ function collideShrooms(air) {
   }
 }
 function penalty(kind) {
+  setHeartbeat(false);
   state = 'penalty'; timer = 1.7; strokes++; ball.mode = 'rest';
   if (kind === 'water') {
     sfx.splash(); timer = 3.6; ball.y = WATER_Y - BALL_VIS; ball.vx = ball.vy = ball.vz = 0;
@@ -1672,6 +1718,7 @@ function penalty(kind) {
   else toast('Out of bounds<small>+1 stroke, replay from your last spot</small>', 1700);
 }
 function holed() {
+  setHeartbeat(false);
   state = 'holed'; timer = .8; ball.mode = 'rest'; sfx.cup();
   const n = strokes, diff = n - PAR;
   const names = { '-3': 'Albatross!', '-2': 'Eagle!', '-1': 'Birdie!', '0': 'Par!', '1': 'Bogey', '2': 'Double bogey' };
@@ -1684,6 +1731,8 @@ function settle() {
   ball.mode = 'rest'; ball.vx = ball.vy = ball.vz = 0; state = 'settle'; timer = 1.3;
   const s = surfAt(ball.x, ball.z), d = Math.round(Math.hypot(ball.x - shotStart.x, ball.z - shotStart.z));
   const shotTxt = CLUBS[clubI].putter ? `${Math.round(Math.hypot(ball.x - shotStart.x, ball.z - shotStart.z) * 3)} ft` : `${d} yd`;
+  const wasHb = hb.on; setHeartbeat(false);
+  if (wasHb && toPin() <= HB_FT) { toast(`Stiff! ${Math.max(1, Math.round(toPin() * 3))} ft<small>${shotTxt} approach, tap-in range</small>`, 2200); [784, 988, 1175, 1568].forEach((f, k) => tone(f, f, .2, 'triangle', .14, k * .08)); return; }
   toast(`${shotTxt}<small>${SURF[s === 'tee' ? 'fairway' : s].name} · ${pinText()} to pin</small>`, 1500);
 }
 function land(s) {
@@ -1703,6 +1752,57 @@ function land(s) {
   if (nv < 1.0) { ball.vx = tx; ball.vy = ty; ball.vz = tz; ball.mode = 'roll'; }
   else { ball.vx = tx + N.x * nv; ball.vy = ty + N.y * nv; ball.vz = tz + N.z * nv; ball.y += .01; }
   ball.spin *= .4; ball.side *= .3;
+}
+// Like the old Tiger Woods PGA Tour games: when an approach is tracking close to the pin, the action slows,
+// a heartbeat thumps faster as the ball nears the hole, the screen edges darken and a camera behind the cup
+// watches the ball come in. Here it triggers on shots from 50+ yards predicted to stop within 5 ft (or drop).
+const HB_FT = 5 / 3, hb = { on: false, eligible: false, nextBeat: 0, checkT: 0, slow: 1, holedPred: false, pred: null };
+const hbEl = $('hb');
+function predictLanding() {   // the rest of the flight with wind, ignoring mushrooms
+  let x = ball.x, y = ball.y, z = ball.z, vx = ball.vx, vy = ball.vy, vz = ball.vz, spin = ball.spin; const dt = 1 / 60;
+  for (let i = 0; i < 600; i++) {
+    airAccel(vx, vy, vz, spin, ball.side, wind.x, wind.z); vx += A[0] * dt; vy += A[1] * dt; vz += A[2] * dt; x += vx * dt; y += vy * dt; z += vz * dt; spin *= Math.exp(-dt / 7);
+    if (y <= H(x, z)) return { x, z };
+  }
+  return { x, z };
+}
+function predictRoll() {   // the same rolling rules as step(), run ahead to where the ball stops
+  let x = ball.x, z = ball.z, vx = ball.vx, vy = ball.vy, vz = ball.vz; const dt = 1 / 120, n = new T.Vector3();
+  for (let i = 0; i < 4000; i++) {
+    const s = surfAt(x, z); if (s === 'ob' || s === 'water') return { x, z, holed: false };
+    const S = SURF[s === 'tee' ? 'fairway' : s]; normalAt(x, z, n);
+    const vn = vx * n.x + vy * n.y + vz * n.z; vx -= vn * n.x; vy -= vn * n.y; vz -= vn * n.z;
+    vx += G * n.y * n.x * dt; vy += (-G + G * n.y * n.y) * dt; vz += G * n.y * n.z * dt;
+    let sp = Math.hypot(vx, vy, vz); const dec = S.R * dt;
+    if (sp <= dec) { vx = vy = vz = 0; sp = 0; } else { const k = (sp - dec) / sp; vx *= k; vy *= k; vz *= k; sp -= dec; }
+    if (Math.hypot(CUP.x - x, CUP.z - z) < CUP_R && sp < 2.0) return { x: CUP.x, z: CUP.z, holed: true };
+    x += vx * dt; z += vz * dt;
+    if (sp < .06 && G * Math.sqrt(Math.max(0, 1 - n.y * n.y)) < S.R) return { x, z, holed: false };
+  }
+  return { x, z, holed: false };
+}
+function setHeartbeat(on) {
+  if (hb.on === on) return;
+  hb.on = on; hbEl.style.opacity = on ? '.45' : '0';
+  if (on) hb.nextBeat = 0;
+}
+function updateHeartbeat(dt, now) {
+  if (state !== 'flight' || !hb.eligible) { if (hb.on) setHeartbeat(false); hb.slow += (1 - hb.slow) * Math.min(1, dt * 4); return; }
+  hb.checkT -= dt;
+  if (hb.checkT <= 0) {
+    hb.checkT = .12;
+    if (ball.mode === 'air' && ball.carry == null) { if (ball.vy < 0) { const L = predictLanding(); hb.pred = L; setHeartbeat(Math.hypot(L.x - CUP.x, L.z - CUP.z) < 6); } }
+    else if (ball.mode === 'roll') { const R = predictRoll(); hb.pred = R; hb.holedPred = R.holed; setHeartbeat(R.holed || Math.hypot(R.x - CUP.x, R.z - CUP.z) <= HB_FT); }
+  }
+  hb.slow += ((hb.on ? .5 : 1) - hb.slow) * Math.min(1, dt * 3);
+  if (!hb.on) return;
+  const d = Math.hypot(ball.x - CUP.x, ball.z - CUP.z), close = 1 - clamp(d / 12, 0, 1), bpm = 70 + 90 * close * close;
+  const t = now / 1000;
+  if (t >= hb.nextBeat) {   // lub-dub
+    hb.nextBeat = t + 60 / bpm;
+    tone(62, 38, .16, 'sine', .55); tone(55, 34, .14, 'sine', .35, .17);
+    hbEl.animate([{ opacity: .85 }, { opacity: .45 }], { duration: Math.min(500, 60000 / bpm * .8), easing: 'ease-out' });
+  }
 }
 function step(dt) {
   lipCool = Math.max(0, lipCool - dt);
@@ -1784,9 +1884,10 @@ function updateCamera(dt) {
   const by = ball.y + BALL_VIS;
   let kp = 1 - Math.exp(-dt * 3), kl = 1 - Math.exp(-dt * 5);
   if (flyover) {
-    const mx = (ball.x + CUP.x) / 2, mz = (ball.z + CUP.z) / 2, d = Math.max(30, toPin()), [dx, dz] = aimDir(yawTo(CUP.x, CUP.z));
-    tgtPos.set(ball.x - dx * d * .35, by + d * .55 + 12, ball.z - dz * d * .35); tgtLook.set(mx, H(mx, mz), mz);
-    kp = 1 - Math.exp(-dt * 2);
+    const d = Math.max(30, toPin()) * fly.zoom, [dx, dz] = aimDir(yawTo(CUP.x, CUP.z));
+    const mx = (ball.x + CUP.x) / 2 + fly.px, mz = (ball.z + CUP.z) / 2 + fly.pz, bx = ball.x + fly.px, bz = ball.z + fly.pz;
+    tgtPos.set(bx - dx * d * .35, H(clamp(bx, EXT.x0, EXT.x1), clamp(bz, EXT.z0, EXT.z1)) + d * .55 + 12 * fly.zoom, bz - dz * d * .35); tgtLook.set(mx, H(clamp(mx, EXT.x0, EXT.x1), clamp(mz, EXT.z0, EXT.z1)), mz);
+    kp = 1 - Math.exp(-dt * (fly.dragging ? 8 : 2)); if (fly.dragging) kl = 1 - Math.exp(-dt * 10);
   } else if (picking) {
     const [dx, dz] = aimDir(), rx = -dz, rz = dx, g = golfer.position;
     tgtPos.set(g.x + rx * 4.4 + dx * 1.4, g.y + 1.45, g.z + rz * 4.4 + dz * 1.4); tgtLook.set(g.x + rx * .3, g.y + 1.0, g.z + rz * .3);
@@ -1799,6 +1900,11 @@ function updateCamera(dt) {
     const lx = ball.x + dx * L, lz = ball.z + dz * L, ly0 = pt ? H(lx, lz) - .5 : Math.max(H(lx, lz), by) + .4;
     tgtLook.set(lx, ly0 + (H(lx, lz) - ly0) * lf, lz);
     if (aimDrag && aimDrag.mode === 'cam') kp = 1 - Math.exp(-dt * 7);
+  } else if (state === 'flight' && hb.on) {   // TV camera behind the hole, looking back at the ball coming in
+    let ux = CUP.x - shotStart.x, uz = CUP.z - shotStart.z; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
+    tgtPos.set(CUP.x + ux * 5 - uz * 1.2, cupH + 1.3, CUP.z + uz * 5 + ux * 1.2);
+    tgtLook.set((ball.x + CUP.x * 2) / 3, (ball.y + BALL_VIS + cupH * 2) / 3, (ball.z + CUP.z * 2) / 3);
+    kp = 1 - Math.exp(-dt * 2.2); kl = 1 - Math.exp(-dt * 6);
   } else if (state === 'flight') {
     const hs = Math.hypot(ball.vx, ball.vz);
     if (hs > 1.5) followDir = [ball.vx / hs, ball.vz / hs];
@@ -1899,7 +2005,9 @@ function frame(now) {
   try { frameBody(now); } catch (err) { if (!frame.warned) { frame.warned = true; console.error('Frame error (game keeps running):', err); } }
 }
 function frameBody(now) {
-  const rawDt = (now - last) / 1000, dt = Math.min(.05, rawDt) * timeScale; last = now;
+  const rawDt = (now - last) / 1000, realDt = Math.min(.05, rawDt) * timeScale; last = now;
+  updateHeartbeat(realDt, now);
+  const dt = realDt * hb.slow;   // slow motion while the heartbeat plays
   timeU.value = now / 1000;
   adaptQuality(rawDt);
   if (state === 'flight') { acc += dt; while (acc >= 1 / 240 && state === 'flight') { step(1 / 240); acc -= 1 / 240; } } else acc = 0;
@@ -1972,7 +2080,8 @@ let picking = false;
 reset();
 if (picking) ui.hint.style.opacity = 0;
 camPos.set(ball.x, ball.y + 3, ball.z + 6);
-window.__game = { get state() { return state; }, get meter() { return meter; }, get ball() { return ball; }, get strokes() { return strokes; }, get club() { return CLUBS[clubI].name; }, tap: swingTap, cam: camera, ballMesh, swing, meterHist, get quality() { return qLevel; }, set quality(l) { applyQuality(l); },
+window.__game = { get state() { return state; }, get meter() { return meter; }, get ball() { return ball; }, get strokes() { return strokes; }, get club() { return CLUBS[clubI].name; }, tap: swingTap, cam: camera, ballMesh, swing, meterHist, hb, fly,
+  testRoll(fx, fz, sp) { shotStart = { x: ball.x - fx * 80, z: ball.z - fz * 80 }; hb.eligible = true; hb.checkT = 0; Object.assign(ball, { vx: fx * sp, vy: 0, vz: fz * sp, mode: 'roll', carry: 80, firstBounce: false }); rollTime = 0; state = 'flight'; }, get flyover() { return flyover; }, get quality() { return qLevel; }, set quality(l) { applyQuality(l); },
   putt(p) { if (state === 'address' && isPutter()) hitShot(p, 0, null); },
   place(x, z) { Object.assign(ball, { x, z, teed: false }); prepareAddress(); }, cup: CUP, pond: POND, items, boost, setBoost, green: GREEN, set timeScale(v) { timeScale = v; },
   splashAt(x, z) { lastPos = { x: ball.x, z: ball.z, teed: ball.teed }; shotStart = { x: ball.x, z: ball.z }; Object.assign(ball, { x, z, teed: false }); state = 'flight'; penalty('water'); } };

@@ -20,7 +20,8 @@ In Safari, Share → **Add to Home Screen** for a full-screen, app-like feel.
 - **Spin:** drag the red dot on the ball next to the lie view. Low on the ball = backspin (higher flight; wedges and short irons check or spin back, woods and long irons just take a softer bounce), high = topspin (lower, runs out), left/right = draw/fade. Double-tap to re-centre. Resets each shot.
 - **Distance card:** live yardage and height while the ball flies; shows carry once it lands.
 - **Wind** is shown top right; the arrow points the way it blows relative to your view.
-- **Flyover** zooms out to show the rest of the hole.
+- **Flyover** zooms out to show the rest of the hole. Two fingers anywhere: drag to glide around the course, pinch to zoom. Tap **Back to ball** to return.
+- **Heartbeat:** an approach from 50+ yards that is tracking to finish within 5 ft (or drop) slows down, a heartbeat thumps faster as the ball nears the hole, the screen edges darken and a camera behind the cup watches it come in. Inspired by the old Tiger Woods PGA Tour games.
 
 ## Course
 **Rainbow power-ups:** glowing crystals float over the fairway (a light column marks each one from the tee). Hit one with the ball and your next shot gets a shimmering rainbow green 25% wider in every direction, plus a rainbow trail. If that shot finishes on the big green, it stays until your next stroke.
