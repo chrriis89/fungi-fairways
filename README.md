@@ -23,7 +23,14 @@ In Safari, Share → **Add to Home Screen** for a full-screen, app-like feel.
 - **Flyover** zooms out to show the rest of the hole. Two fingers anywhere: drag to glide around the course, pinch to zoom. Tap **Back to ball** to return.
 - **Heartbeat:** an approach from 50+ yards that is tracking to finish within 5 ft (or drop) slows down, a heartbeat thumps faster as the ball nears the hole, the screen edges darken and a camera behind the cup watches it come in. Inspired by the old Tiger Woods PGA Tour games.
 
-## Course
+## Courses
+Choose a course in the picker before each round:
+- **Mushroom Forest:** two original holes.
+- **Pebble Beach (hole 7):** the famous downhill par 3 to the green on the point, built from real map outlines (OpenStreetMap) and real elevation data, with the Pacific all around. Unofficial fan recreation; see `assets/CREDITS.md`.
+
+To build another real hole: download OpenStreetMap data for the area and Terrarium elevation tiles, then run `tools/build_osm_hole.py` (usage in the file).
+
+### Mushroom Forest
 **Rainbow power-ups:** glowing crystals float over the fairway (a light column marks each one from the tee). Hit one with the ball and your next shot gets a shimmering rainbow green 25% wider in every direction, plus a rainbow trail. If that shot finishes on the big green, it stays until your next stroke.
 
 - **Hole 1** (par 4, ~400 yd dogleg right)
