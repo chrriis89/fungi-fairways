@@ -28,6 +28,9 @@ Choose a course in the picker before each round:
 - **Mushroom Forest:** two original holes.
 - **Pebble Beach (18 holes, par 72):** every hole built from real map outlines (OpenStreetMap) and real elevation data, with the Pacific all around. Unofficial fan recreation; see `assets/CREDITS.md`.
 
+- **Old Town Temecula (hole 1 of 9):** a par 4 straight down Front Street from Sam Hicks Monument Park to a green in the 4th Street intersection, between the real Old Town buildings. Hit a wall and the ball bounces back; land on a roof and it's +1. Murrieta Creek is a water hazard.
+
+To build a city hole: `tools/build_city_hole.py` (usage in the file).
 To build another real hole: download OpenStreetMap data for the area and Terrarium elevation tiles, then run `tools/build_osm_hole.py` (usage in the file).
 
 ### Mushroom Forest

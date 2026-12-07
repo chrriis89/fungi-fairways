@@ -111,8 +111,8 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 #pick .opts button.on{border-color:var(--red);background:#ffece9}
 #pick .opts svg{width:40px;height:48px}
 #pick h3{margin:2px 0 0;font-size:16px;text-align:left}
-#pick .courses{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px}
-#pick .courses button{min-height:60px;font-size:15px}
+#pick .courses{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px}
+#pick .courses button{min-height:60px;font-size:14px;line-height:1.15}
 #pick .courses small{font-size:12px;font-weight:500;opacity:.75}
 #pick .row2{display:flex;align-items:center;gap:8px;margin:-4px 0 12px;font-size:14px;flex-wrap:wrap}
 #pick .row2 select{font:inherit;font-size:16px;padding:6px 8px;border-radius:10px;border:1.5px solid rgba(42,31,46,.2);background:#fff;color:#2a1f2e}
@@ -160,6 +160,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
   <div class="opts courses">
     <button type="button" data-k="forest">Mushroom Forest<small>2 holes</small></button>
     <button type="button" data-k="pebble">Pebble Beach<small>18 holes · par 72</small></button>
+    <button type="button" data-k="temecula">Old Town Temecula<small>Hole 1 · par 4</small></button>
   </div>
   <div class="row2"><label for="startHole">Start at hole</label><select id="startHole"></select><button type="button" id="resume" hidden></button></div>
   <p class="credit" id="mapCredit" hidden>Course map © OpenStreetMap contributors</p>
@@ -173,9 +174,11 @@ const $ = id => document.getElementById(id);
 const COURSES = {
   forest: { name: 'Mushroom Forest', holes: [0, 1] },
   pebble: { name: 'Pebble Beach', holes: Array.from({ length: 18 }, (_, i) => 2 + i) },
+  temecula: { name: 'Old Town Temecula', holes: [20] },
 };
 const PEBBLE_PARS = [4, 5, 4, 4, 3, 5, 3, 4, 4, 4, 4, 3, 4, 5, 4, 4, 3, 5];
 const MAP_FILES = {}; PEBBLE_PARS.forEach((_, i) => { MAP_FILES[2 + i] = `assets/courses/pebble/hole${i + 1}.json`; });
+MAP_FILES[20] = 'assets/courses/temecula/hole1.json';
 // #hole-N[-sSCORES][-cCHARACTER][-kCOURSE][-p]
 //   SCORES: strokes on the course's earlier holes, dot separated, _ for a hole not played; -p: show the picker
 const HASHP = (() => {
@@ -233,6 +236,7 @@ const HOLES = [
     powerUps: [[134, -6], [144, 7]] },
   // Pebble Beach 1-18: geometry, terrain and trees come from assets/courses/pebble/holeN.json (built from OpenStreetMap)
   ...PEBBLE_PARS.map((par, i) => ({ par, ref: i + 1, seed: 1900 + i, fwHalf: 10, fromMap: true })),
+  { par: 4, ref: 1, seed: 92590, fwHalf: 9, fromMap: true },   // 20: Old Town Temecula 1, Front Street (built from OpenStreetMap streets and buildings)
 ];
 function mapHole(h, M) {   // turn a map file into the fields the engine expects
   const gp = M.polys.green.find(poly => pip(poly, M.greenPin[0], M.greenPin[1])) || M.polys.green[0];
@@ -241,7 +245,7 @@ function mapHole(h, M) {   // turn a map file into the fields the engine expects
   const area = (M.box.x1 - M.box.x0) * (M.box.z1 - M.box.z0);
   return { ...h, par: M.par || h.par, map: M, greenPoly: gp, bound: { ...M.box }, ext: { ...M.box }, cup: M.greenPin, green: [(x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2],
     pond: [1e5, 1e5, 1, 1], bunkers: [], fw: M.line, shrooms: [], tilt: [0, 0], teeLift: 0, teeBlend: 1.7, nShrooms: Math.round(20 + area / 3000),
-    powerUps: (M.par || h.par) >= 4 ? [[len * .55, -7], [len * .7, 8]] : [], yards: parseInt((M.dist && M.dist.blue) || len) };
+    powerUps: (M.par || h.par) >= 4 ? (M.city ? [[len * .5, -3], [len * .68, 3]] : [[len * .55, -7], [len * .7, 8]]) : [], yards: parseInt((M.dist && M.dist.blue) || len) };
 }
 const COURSE = COURSES[HASHP.k], HOLE_N = HASHP.n, HOLE_I = HASHP.idx, HASH_CHAR = HASHP.c, PRIOR = HASHP.s;
 if (HOLES[HOLE_I].fromMap && !MAP) throw new Error('map data missing');
@@ -268,11 +272,15 @@ const MAPD = HOLE.map ? (() => {
   const prep = list => list.filter(p => p.length > 2).map(p => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const [x, z] of p) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, z); d = Math.max(d, z); } return { p, x0: a, x1: b, z0: c, z1: d }; });
   const P = {}; for (const k in M.polys) P[k] = prep(M.polys[k]);
   const inAny = (list, x, z) => list.some(q => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && pip(q.p, x, z));
-  return { M, P, ocean, elev, inAny, teeH: elev(M.tee[0], M.tee[1]) };
+  const blds = (M.buildings || []).map(b => ({ ...b, ...prep([b.p])[0] })), BG = new Map();
+  for (const b of blds) for (let i = Math.floor(b.x0 / 10); i <= Math.floor(b.x1 / 10); i++) for (let j = Math.floor(b.z0 / 10); j <= Math.floor(b.z1 / 10); j++) { const k = i * 7919 + j; if (!BG.has(k)) BG.set(k, []); BG.get(k).push(b); }
+  const bldAt = (x, z) => { for (const b of BG.get(Math.floor(x / 10) * 7919 + Math.floor(z / 10)) || []) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && pip(b.p, x, z)) return b; return null; };
+  return { M, P, ocean, elev, inAny, blds, bldAt, teeH: elev(M.tee[0], M.tee[1]) };
 })() : null;
 function mapSurf(x, z) {
   if (x < BOUND.x0 || x > BOUND.x1 || z < BOUND.z0 || z > BOUND.z1) return 'ob';
   if (MAPD.ocean(x, z)) return 'water';
+  if (MAPD.bldAt(x, z)) return 'roof';
   if (MAPD.inAny(MAPD.P.bunker, x, z)) return 'sand';
   const gx = GREEN.x + (x - GREEN.x) / GREEN_SCALE, gz = GREEN.z + (z - GREEN.z) / GREEN_SCALE;   // the rainbow power-up grows the green about its middle
   if (MAPD.inAny(MAPD.P.green, gx, gz)) return 'green';
@@ -288,6 +296,7 @@ function mapSurf(x, z) {
 
 // blade: grass height (yd) for 3D blades; sink: how far the ball settles into the lie (yd)
 const SURF = {
+  roof:    { name: 'Rooftop', pow: [.8, .9], spin: .6, e: .3, f: .4, R: 3, grip: .4, blade: 0, sink: 0, col: '#5a4a3e' },
   tee:     { name: 'Tee box',    pow: [1, 1],     spin: 1,   e: .3, f: .3, R: 3.2, grip: .7,  blade: .03, sink: .004, col: '#4f8a2c' },
   fairway: { name: 'Fairway',    pow: [.97, 1],   spin: 1,   e: .25, f: .3, R: 3.2, grip: .7,  blade: .035, sink: .008, col: '#4c8630' },
   fringe:  { name: 'Fringe',     pow: [.94, .98], spin: .9,  e: .16, f: .4, R: 3.6, grip: .8,  blade: .05, sink: .012, col: '#4a8032' },
@@ -356,7 +365,7 @@ function canvasTex(w, h, draw, srgb = true, repeat = false) {
 
 // ================= terrain heights =================
 const base = (x, z) => 2.4 * Math.sin(x * 0.041 + 1.3) * Math.cos(z * 0.027) + 1.6 * Math.sin(z * 0.019 + 0.7) + 0.7 * Math.sin((x + z) * 0.063) + z * 0.011;
-const TEE_H = base(0, 0) + HOLE.teeLift, GREEN_H = base(GREEN.x, GREEN.z) + 0.9, WATER_Y = MAPD ? .25 : base(POND.x, POND.z) - 0.5, EDGE_Y = MAPD ? -3 : 7;
+const TEE_H = base(0, 0) + HOLE.teeLift, GREEN_H = base(GREEN.x, GREEN.z) + 0.9, WATER_Y = MAPD ? (MAPD.M.city ? Math.min(...MAPD.M.elev.cy) / 100 - 3 : .25) : base(POND.x, POND.z) - 0.5, EDGE_Y = MAPD ? -3 : 7;
 function rawH(x, z) {
   if (MAPD) {   // real terrain, a flat tee stance, shallow bunkers, and land that slopes into the sea at the edge of the map
     let h = MAPD.elev(x, z);
@@ -533,12 +542,15 @@ function paintMapGround(cv, g) {
   }
   speckle(g, 6000, ['rgba(40,36,28,.5)', 'rgba(150,140,120,.4)'], EXT.x0, EXT.z0, EXT.x1, EXT.z1, .3, 1.2);
   const stripes = (q, w, a) => { g.save(); polyPath(g, q.p); g.clip(); for (let z = q.z0 - 20; z < q.z1 + 20; z += w * 2) { g.fillStyle = `rgba(235,255,200,${a})`; g.fillRect(q.x0 - 20, z, q.x1 - q.x0 + 40, w); } g.restore(); };
+  for (const q of P.fairway) { if (MAPD.M.city) { g.fillStyle = '#8a8270'; polyPath(g, q.p); g.lineWidth = 3.4; g.strokeStyle = '#a49c88'; g.stroke(); } }   // kerbs and sidewalks around the street fairway
   for (const q of P.fairway) { g.fillStyle = '#527f31'; polyPath(g, q.p); g.lineWidth = 1.2; g.strokeStyle = '#527f31'; g.stroke(); g.fillStyle = SURF.fairway.col; g.fill(); stripes(q, 7, .085); }
   for (const q of P.fringe) { g.fillStyle = SURF.fringe.col; polyPath(g, q.p); g.fill(); }
   for (const q of P.green) { polyPath(g, q.p); g.lineWidth = 3.6; g.strokeStyle = SURF.fringe.col; g.stroke(); }
   for (const q of P.green) { g.fillStyle = SURF.green.col; polyPath(g, q.p); g.fill(); stripes(q, 2, .06); }
   for (const q of P.water) { polyPath(g, q.p); g.lineWidth = 1.5; g.strokeStyle = '#4a4636'; g.stroke(); g.fillStyle = '#2b5868'; g.fill(); }
+  if (MAPD.M.city) { g.setLineDash([3, 4]); g.strokeStyle = 'rgba(240,205,80,.55)'; g.lineWidth = .35; g.beginPath(); MAPD.M.line.forEach(([x, z], i) => i ? g.lineTo(x, z) : g.moveTo(x, z)); g.stroke(); g.setLineDash([]); }
   for (const q of P.tee) { g.fillStyle = SURF.tee.col; polyPath(g, q.p); g.fill(); stripes(q, 1.5, .06); }
+  for (const b of MAPD.blds) { polyPath(g, b.p); g.fillStyle = 'rgba(20,15,10,.6)'; g.fill(); }   // contact shade at building footprints
   for (const q of P.bunker) {
     polyPath(g, q.p); g.lineWidth = 1.6; g.strokeStyle = '#7c6a3e'; g.stroke();
     const gr = g.createRadialGradient((q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2, .5, (q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2, Math.max(q.x1 - q.x0, q.z1 - q.z0) / 2);
@@ -547,6 +559,8 @@ function paintMapGround(cv, g) {
     g.strokeStyle = 'rgba(120,90,50,.18)'; g.lineWidth = .12; for (let z = q.z0; z < q.z1; z += .5) { g.beginPath(); g.moveTo(q.x0, z); g.bezierCurveTo(q.x0 + 3, z + .3, q.x1 - 3, z - .3, q.x1, z); g.stroke(); }
     g.restore();
   }
+  for (const q of P.road || []) { g.fillStyle = '#4d4a46'; polyPath(g, q.p); g.fill(); }
+  speckle(g, 2500, ['rgba(0,0,0,.25)', 'rgba(200,200,190,.2)'], EXT.x0, EXT.z0, EXT.x1, EXT.z1, .2, .6);
   for (const q of P.path) { g.strokeStyle = '#8b8577'; g.lineWidth = 2.2; g.beginPath(); q.p.forEach(([x, z], i) => i ? g.lineTo(x, z) : g.moveTo(x, z)); g.stroke(); }
   for (const m of shrooms) if (m.collide) blotch(g, 1, ['rgba(10,15,5,.42)'], m.x, m.z, m.x, m.z, m.R * 1.15, m.R * 1.15);
   return cv;
@@ -612,13 +626,15 @@ function addShroom(x, z, R, type, collide = true, sh = null, y0 = null) {
 }
 HOLE.shrooms.forEach(([x, z, R, t]) => addShroom(x, z, R, t));
 if (MAPD) for (const [x, z] of MAPD.M.spots || []) {   // a mushroom for every mapped tree, kept off the playing surfaces
-  const R = rr(2.6, 5.2); let ok = Math.hypot(x - GREEN.x, z - GREEN.z) > 14 && Math.hypot(x - TEE.x, z - TEE.z) > 12;
+  const city = MAPD.M.city, R = city ? rr(1.4, 2.6) : rr(2.6, 5.2);
+  let ok = Math.hypot(x - GREEN.x, z - GREEN.z) > 14 && Math.hypot(x - TEE.x, z - TEE.z) > 12 && !(city && (MAPD.inAny(MAPD.P.road, x, z) || fwDist(x, z) < FW_HALF + 2));
   for (let a = 0; a < 5 && ok; a++) { const rad = a ? R * .6 : 0, sf = surfAt(x + Math.cos(a * 1.57) * rad, z + Math.sin(a * 1.57) * rad); ok = sf === 'rough' || sf === 'deep'; }
   if (ok && !shrooms.some(m => Math.hypot(m.x - x, m.z - z) < (m.R + R) * .8)) addShroom(x, z, R, rnd() < .45 ? 0 : rnd() * 4 | 0);
 }
 for (let tries = 0, n = 0; tries < 5000 && n < HOLE.nShrooms; tries++) {
   const x = rr(EXT.x0 + 6, EXT.x1 - 6), z = rr(EXT.z0 + 6, EXT.z1 - 6), R = 4 + rnd() ** 1.6 * 7;
   if (MAPD) {
+    if (MAPD.M.city && (n >= 8 || MAPD.inAny(MAPD.P.road, x, z))) continue;
     if (fwDist(x, z) < 26 + R * .5 || Math.hypot(x - TEE.x, z - TEE.z) < 32 || Math.hypot(x - GREEN.x, z - GREEN.z) < 45 + R) continue;
     let ok = true; for (let a = 0; a < 9 && ok; a++) { const rad = a ? R + 5 : 0, px = x + Math.cos(a) * rad, pz = z + Math.sin(a) * rad, sf = surfAt(px, pz); ok = (sf === 'rough' || sf === 'deep') && MAPD.elev(px, pz) > 1.5; }
     if (!ok || shrooms.some(m => Math.hypot(m.x - x, m.z - z) < (m.R + R) * 0.9)) continue;
@@ -717,8 +733,9 @@ terrainMat.onBeforeCompile = sh => {
     skirt.receiveShadow = true; scene.add(skirt);
   }
   if (MAPD) {   // the Pacific out to the horizon, and the far shore of the bay
-    const sea = new T.Mesh(new T.CircleGeometry(6000, 96).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: lin('#1d4656'), roughness: .12, metalness: .2, envMapIntensity: 1.2 }));
-    sea.position.y = WATER_Y; sea.receiveShadow = true; scene.add(sea);
+    const inland = MAPD.M.city;
+    const sea = new T.Mesh(new T.CircleGeometry(6000, 96).rotateX(-Math.PI / 2), inland ? new T.MeshStandardMaterial({ color: lin('#6f6a44'), roughness: 1, envMapIntensity: .4 }) : new T.MeshStandardMaterial({ color: lin('#1d4656'), roughness: .12, metalness: .2, envMapIntensity: 1.2 }));
+    sea.position.y = inland ? WATER_Y + 2.4 : WATER_Y; sea.receiveShadow = true; scene.add(sea);
     const hillM = new T.MeshStandardMaterial({ color: lin('#3c4a2c'), roughness: 1, flatShading: true });
     for (let k = 0; k < 14; k++) {
       const a = -.35 + k * .2 + rr(-.05, .05), d = rr(2400, 3200), hgt = rr(90, 260), hill = new T.Mesh(new T.ConeGeometry(rr(500, 900), hgt, 9, 3), hillM);
@@ -727,6 +744,54 @@ terrainMat.onBeforeCompile = sh => {
   }
   const water = new T.Mesh(wg, new T.MeshStandardMaterial({ color: lin('#1c3434'), roughness: .05, metalness: .25, transparent: true, opacity: .93, envMapIntensity: 1.3 }));
   water.scale.set(POND.rx * 1.36, 1, POND.rz * 1.36); water.position.set(POND.x, WATER_Y, POND.z); if (!MAPD) scene.add(water);
+  if (MAPD && MAPD.blds.length) buildTown();
+  if (MAPD && MAPD.P.water.length) {   // creeks and ponds: water surface a little below the banks
+    const wm = new T.MeshStandardMaterial({ color: lin('#2b5262'), roughness: .1, metalness: .2, envMapIntensity: 1.2, transparent: true, opacity: .9 });
+    for (const q of MAPD.P.water) {
+      const shp = new T.Shape(q.p.map(([x, z]) => new T.Vector2(x, -z))), wg2 = new T.ShapeGeometry(shp).rotateX(-Math.PI / 2);
+      const m = new T.Mesh(wg2, wm); let lo = 1e9; for (const [x, z] of q.p) lo = Math.min(lo, H(x, z)); m.position.y = lo + .05; scene.add(m);
+    }
+  }
+}
+// Old Town buildings: wooden false-front shops with plank siding, shop windows and dark roofs, all merged into two meshes
+function buildTown() {
+  const facadeTex = canvasTex(256, 512, (g, w, h) => {   // 4 yd wide x 8 yd tall: planks, a shop window and door below, two windows above
+    g.fillStyle = '#d8d0c0'; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 9) { g.fillStyle = `rgba(80,60,40,${rr(.08, .2)})`; g.fillRect(x, 0, 1.4, h); }
+    for (let k = 0; k < 1500; k++) { g.fillStyle = `rgba(${rnd() < .5 ? '60,40,25' : '255,250,240'},${rr(.03, .08)})`; g.fillRect(rr(0, w), rr(0, h), rr(1, 3), rr(4, 20)); }
+    const win = (x, y, ww, hh) => { g.fillStyle = '#efe6d2'; g.fillRect(x - 5, y - 5, ww + 10, hh + 10); g.fillStyle = '#26323a'; g.fillRect(x, y, ww, hh); g.fillStyle = 'rgba(170,200,220,.35)'; g.fillRect(x, y, ww * .45, hh); g.fillStyle = '#efe6d2'; g.fillRect(x + ww / 2 - 2, y, 4, hh); };
+    win(28, 372, 120, 96); g.fillStyle = '#5a3a22'; g.fillRect(170, 360, 56, 152); g.fillStyle = '#c9a35a'; g.fillRect(216, 436, 5, 5);   // shop window and door (canvas bottom = ground)
+    win(36, 220, 64, 80); win(150, 220, 64, 80);
+    g.fillStyle = '#efe6d2'; g.fillRect(0, 330, w, 12); g.fillRect(0, 0, w, 10);   // trim
+  }, true, true);
+  facadeTex.repeat.set(1 / 4, 1 / 8);
+  const PAL = ['#a0623e', '#8b5a3c', '#c9b28f', '#7a4b32', '#b8743f', '#d8c7a5', '#6e4a35', '#9c3f2c', '#b9a27a', '#5f6e58'];
+  const wall = { pos: [], nrm: [], uv: [], col: [] }, roof = { pos: [], nrm: [], uv: [], col: [] };
+  for (const b of MAPD.blds) {
+    const pts = b.p.slice(); if (pts.length > 2 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1]) pts.pop();
+    const shape = new T.Shape(pts.map(([x, z]) => new T.Vector2(x, -z)));
+    const hgt = b.top - b.base + .6, geo = new T.ExtrudeGeometry(shape, { depth: hgt, bevelEnabled: false }).rotateX(-Math.PI / 2);
+    geo.translate(0, b.base - .6, 0);
+    const c = lin(PAL[(Math.abs(Math.round(b.x0 * 7 + b.z0 * 13))) % PAL.length]);
+    const P2 = geo.attributes.position, N2 = geo.attributes.normal, U2 = geo.attributes.uv;
+    for (const gr of geo.groups) {
+      const tgt = gr.materialIndex === 0 ? roof : wall;
+      for (let k = gr.start; k < gr.start + gr.count; k++) {
+        tgt.pos.push(P2.getX(k), P2.getY(k), P2.getZ(k)); tgt.nrm.push(N2.getX(k), N2.getY(k), N2.getZ(k));
+        if (tgt === wall) { tgt.uv.push(U2.getX(k), P2.getY(k) - b.base + .6); tgt.col.push(Math.min(1, c.r * 1.5 + .08), Math.min(1, c.g * 1.5 + .08), Math.min(1, c.b * 1.5 + .08)); }
+        else { tgt.uv.push(U2.getX(k), U2.getY(k)); tgt.col.push(.22, .2, .19); }
+      }
+    }
+    geo.dispose();
+  }
+  const mk = (d, mat) => {
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(d.pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(d.nrm, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(d.uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(d.col, 3));
+    const m = new T.Mesh(g, mat); m.castShadow = m.receiveShadow = true; scene.add(m); return m;
+  };
+  mk(wall, new T.MeshStandardMaterial({ map: facadeTex, vertexColors: true, roughness: .85, envMapIntensity: 1.6, emissive: lin('#2a2219'), emissiveIntensity: .5 }));
+  mk(roof, new T.MeshStandardMaterial({ vertexColors: true, roughness: .9, envMapIntensity: .4 }));
 }
 
 // ================= mushrooms (meshes) =================
@@ -1517,7 +1582,7 @@ let flyover = false, lipCool = 0, rollTime = 0, airTime = 0, aimHold = 0, aimHol
 let wind = { x: 0, z: 0, mph: 0, yaw: 0 }, camYaw = 0, putt = null;
 const meter = { phase: 'power', t: 0, pos: MZ, power: 0 };
 const routeLen = Math.round(FW.reduce((a, p, i) => i && FW[i - 1][1] <= 0 ? a + Math.hypot(p[0] - FW[i - 1][0], p[1] - FW[i - 1][1]) : a, 0));
-$('holeLen').textContent = (HOLE.yards || routeLen) + ' yd';
+$('holeLen').textContent = (HOLE.yards || routeLen) + ' yd' + (HOLE.map && HOLE.map.title ? ' · ' + HOLE.map.title : '');
 $('holeName').textContent = `Hole ${HOLE.ref || HOLE_N} · Par ${PAR}`;
 const lastHole = HOLE_N === COURSE.holes.length;
 $('next').textContent = lastHole ? (COURSE.holes.length > 1 ? 'Play again from hole 1' : 'Play again') : `Next hole: hole ${HOLE_N + 1}`;
@@ -1897,6 +1962,22 @@ function collideShrooms(air) {
     }
   }
 }
+function collideBuildings(px, py, pz) {
+  if (!MAPD || !MAPD.blds.length) return false;
+  const b = MAPD.bldAt(ball.x, ball.z);
+  if (!b || ball.y >= b.top) return false;
+  if (py >= b.top - .05) { penalty('roof'); return true; }   // came down onto the roof
+  let best = 1e9, nx = 0, nz = 0;                             // otherwise it hit a wall: bounce off the nearest one
+  for (let i = 0; i < b.p.length; i++) {
+    const [ax, az] = b.p[i], [bx, bz] = b.p[(i + 1) % b.p.length], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1;
+    const t = clamp(((px - ax) * dx + (pz - az) * dz) / L, 0, 1), cx = ax + t * dx, cz = az + t * dz, d = Math.hypot(px - cx, pz - cz);
+    if (d < best) { best = d; const l = Math.sqrt(L); nx = dz / l; nz = -dx / l; if ((px - cx) * nx + (pz - cz) * nz < 0) { nx = -nx; nz = -nz; } }
+  }
+  ball.x = px; ball.z = pz; ball.y = Math.max(py, H(px, pz));
+  const vn = ball.vx * nx + ball.vz * nz;
+  if (vn < 0) { ball.vx -= 1.45 * vn * nx; ball.vz -= 1.45 * vn * nz; ball.vx *= .8; ball.vz *= .8; ball.vy *= .85; tone(140, 70, .12, 'triangle', Math.min(.35, -vn / 40)); noise(.05, .2, 1200); }
+  return false;
+}
 function penalty(kind) {
   setHeartbeat(false);
   state = 'penalty'; timer = 1.7; strokes++; ball.mode = 'rest';
@@ -1905,6 +1986,7 @@ function penalty(kind) {
     startCrab(); setTimeout(() => sfx.emerge(), 500);
     setTimeout(() => toast('A crab got it!<small>+1 stroke, replay from your last spot</small>', 1900), 1700);
   }
+  else if (kind === 'roof') toast('Stuck on a roof!<small>+1 stroke, replay from your last spot</small>', 1900);
   else toast('Out of bounds<small>+1 stroke, replay from your last spot</small>', 1700);
 }
 function holed() {
@@ -2001,9 +2083,10 @@ function step(dt) {
   if (ball.mode === 'air') {
     airAccel(ball.vx, ball.vy, ball.vz, ball.spin, ball.side, wind.x, wind.z);
     ball.vx += A[0] * dt; ball.vy += A[1] * dt; ball.vz += A[2] * dt;
+    const px = ball.x, py = ball.y, pz = ball.z;
     ball.x += ball.vx * dt; ball.y += ball.vy * dt; ball.z += ball.vz * dt;
     ball.spin *= Math.exp(-dt / 7); airTime += dt;
-    collideShrooms(true); collectItems();
+    collideShrooms(true); collectItems(); if (collideBuildings(px, py, pz)) return;
     if (ball.y <= WATER_Y && inPond(ball.x, ball.z)) return penalty('water');
     const gh = H(ball.x, ball.z);
     if (ball.y <= gh) {
@@ -2031,8 +2114,9 @@ function step(dt) {
       if (sp < 2.0) return holed();
       if (!lipCool) { const a = (Math.random() < .5 ? -1 : 1) * (.3 + Math.random() * .3), c = Math.cos(a), sn = Math.sin(a); [ball.vx, ball.vz] = [(ball.vx * c - ball.vz * sn) * .6, (ball.vx * sn + ball.vz * c) * .6]; lipCool = .3; sfx.lip(); }
     } else if (cd < 1 && sp < 1.8) { ball.vx += cdx / cd * 1.4 * dt; ball.vz += cdz / cd * 1.4 * dt; }
+    const px = ball.x, py = ball.y, pz = ball.z;
     ball.x += ball.vx * dt; ball.z += ball.vz * dt; ball.y = H(ball.x, ball.z);
-    collideShrooms(false); collectItems();
+    collideShrooms(false); collectItems(); collideBuildings(px, py, pz);
     rollTime += dt;
     if ((sp < .06 && G * Math.sqrt(Math.max(0, 1 - N.y * N.y)) < S.R) || rollTime > 30) settle();
   }
