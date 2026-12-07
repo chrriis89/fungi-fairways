@@ -7,7 +7,7 @@ In Safari, Share → **Add to Home Screen** for a full-screen, app-like feel.
 
 ## How to play
 - **Putter ranges:** 15, 30, 60 or 120 ft (full putt on a flat green). The game picks the smallest range that covers the putt; tap the range button in the club panel to change it. 20 ft with the 30 ft putter is about 2/3 power, more uphill, less downhill.
-- **Putting:** drag down for power and sideways to aim (pull right to aim left), then let go. A straight yellow line shows your aim; its length is your putt's power as a flat-green distance, growing as you drag. It never bends: read the break from the grid on the green, where white dots drift downhill along a black grid (faster = steeper). The grid runs from your ball to the end of the putter's range, with a white line and feet label at each quarter.
+- **Putting:** drag the aim point on the green (it shows its distance in feet), then tap the lower screen twice like a full shot: speed (full bar = your putter range on a flat green), then accuracy on the white line. The grid's lines turn red where the green is higher than your ball and blue where it is lower; the dots drift downhill. The top-left card shows distance and height to the hole.
 - **Swing meter (two taps):** the cursor sweeps across the bar. Tap once to lock power. It swings back toward the white line on the left; tap again on the line for a straight shot. Early tap = hook left, late = slice right, miss it entirely = mis-hit.
 - **Camera:** drag up or down in the upper part of the screen to raise or lower the camera for a better look at the hole (near the top of the screen when putting). Resets each shot.
 - **Landing marker:** grab it and drag it anywhere up to the club's max (shown as "yd max" in the club panel); the label shows the exact yardage, so 40 yd with an 80 yd club means about half power.
@@ -26,7 +26,7 @@ In Safari, Share → **Add to Home Screen** for a full-screen, app-like feel.
 ## Courses
 Choose a course in the picker before each round:
 - **Mushroom Forest:** two original holes.
-- **Pebble Beach (hole 7):** the famous downhill par 3 to the green on the point, built from real map outlines (OpenStreetMap) and real elevation data, with the Pacific all around. Unofficial fan recreation; see `assets/CREDITS.md`.
+- **Pebble Beach (18 holes, par 72):** every hole built from real map outlines (OpenStreetMap) and real elevation data, with the Pacific all around. Unofficial fan recreation; see `assets/CREDITS.md`.
 
 To build another real hole: download OpenStreetMap data for the area and Terrarium elevation tiles, then run `tools/build_osm_hole.py` (usage in the file).
 
