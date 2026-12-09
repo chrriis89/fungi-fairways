@@ -1387,7 +1387,7 @@ function updateCrab(dt) {
 // full-power distance on a flat green; white lines mark each quarter of the range.
 // Lines are thin ground-hugging strips (WebGL lines are always 1px, too faint on a phone).
 const GR_MAX = 41, GC_MAX = 17, GW = .022;
-const gridLinePos = new Float32Array((GR_MAX * (GC_MAX - 1) + GC_MAX * (GR_MAX - 1) + GR_MAX) * 18), gridGeo = new T.BufferGeometry();
+const gridLinePos = new Float32Array((GR_MAX * (GC_MAX - 1) + GC_MAX * (GR_MAX - 1)) * 18), gridGeo = new T.BufferGeometry();
 gridGeo.setAttribute('position', new T.BufferAttribute(gridLinePos, 3));
 const gridCol = new Float32Array(gridLinePos.length); gridGeo.setAttribute('color', new T.BufferAttribute(gridCol, 3));
 const gridLines = new T.Mesh(gridGeo, new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: .85, depthWrite: false, side: T.DoubleSide }));
@@ -1424,7 +1424,6 @@ function buildGrid() {
   const lineStrip = (a, b) => { const ca = tint(a), cb = tint(b); gridCol.set([...ca, ...ca, ...cb, ...ca, ...cb, ...cb], k); k = strip(gridLinePos, k, a, b, GW * 1.25); };
   for (let j = 0; j <= NR; j++) for (let i = 0; i < NC - 1; i++) lineStrip(V(j, i), V(j, i + 1));
   for (let i = 0; i < NC; i++) for (let j = 0; j < NR; j++) lineStrip(V(j, i), V(j + 1, i));
-  { const c = (NC - 1) / 2; for (let j = 0; j < NR; j++) { gridCol.set(Array(18).fill(1), k); k = strip(gridLinePos, k, V(j, c), V(j + 1, c), GW * 2.2); } }   // white centre line = where you're aiming
   gridGeo.attributes.color.needsUpdate = true;
   gridGeo.setDrawRange(0, k / 3); gridGeo.attributes.position.needsUpdate = true;
   let q = 0;
@@ -1690,7 +1689,7 @@ function resetMeter() {
 let hintShown = { swing: false, putt: false };
 function showHintOnce() {
   const k = isPutter() ? 'putt' : 'swing';
-  ui.hint.innerHTML = isPutter() ? 'The white centre line of the grid is your aim. Drag left or right anywhere up top to turn it.<br>Tap the lower screen for speed (full bar = your putter range), then on the white line.' : 'Drag sideways to aim, up or down to raise the camera.<br>Tap the lower part of the screen to set power, then again on the white line.';
+  ui.hint.innerHTML = isPutter() ? 'Drag the aim point on the green; it shows its distance.<br>Tap the lower screen for speed (full bar = your putter range), then on the white line.' : 'Drag sideways to aim, up or down to raise the camera.<br>Tap the lower part of the screen to set power, then again on the white line.';
   ui.hint.style.opacity = hintShown[k] ? 0 : 1;
 }
 function aimPoint() {   // the pin when it is within reach, otherwise a spot down the middle of the hole (round doglegs)
@@ -1775,7 +1774,7 @@ glc.addEventListener('pointerdown', e => {
     if (e.clientY > innerHeight * SWING_ZONE) return swingTap(e.timeStamp);
     // upper screen: drag sideways to move the landing zone, up or down to raise or lower the camera
     aimDrag = { id: e.pointerId, camYaw: yaw, sx: e.clientX, sy: e.clientY, lift0: camLift, mode: null, canAim: meter.phase === 'power' && swing.phase === 'addr' };
-    if (aimDrag.canAim && target.visible && !isPutter()) {   // grabbing the landing marker itself moves it in distance as well as direction
+    if (aimDrag.canAim && (target.visible || isPutter())) {   // grabbing the landing marker itself moves it in distance as well as direction
       const [mx, my, front] = markerScreen();
       if (front && Math.hypot(e.clientX - mx, e.clientY - (my - 28)) < 62) { aimDrag.mode = 'ring'; dragRing(e, true); }
     }
@@ -1788,8 +1787,7 @@ glc.addEventListener('pointermove', e => {
   if (aimDrag && e.pointerId === aimDrag.id) {
     const dx = e.clientX - aimDrag.sx, dy = e.clientY - aimDrag.sy;
     if (!aimDrag.mode && Math.hypot(dx, dy) > 8) aimDrag.mode = Math.abs(dy) > Math.abs(dx) * 1.1 || !aimDrag.canAim ? 'cam' : 'aim';
-    if (aimDrag.mode === 'aim' && isPutter()) { yaw = aimDrag.camYaw + dx * .0022; updateLieUI(); }   // putting: drag anywhere to turn the aim, nothing under your thumb
-    else if (aimDrag.mode === 'aim') dragRing(e, false);
+    if (aimDrag.mode === 'aim') dragRing(e, false);
     else if (aimDrag.mode === 'ring') dragRing(e, true);
     else if (aimDrag.mode === 'cam') camLift = clamp(aimDrag.lift0 - dy / (innerHeight * .45), 0, 1);   // finger up = camera up
     return;
@@ -2143,7 +2141,6 @@ function updatePreview() {
   dots.visible = ring.visible = target.visible = aimLine.visible = false;
   if (state !== 'address' || picking) return;
   const club = CLUBS[clubI], [dx, dz] = aimDir(yaw + (putt ? putt.yawOff : 0));
-  if (club.putter) return;   // putting: the grid's centre line is the aim line; no marker covering the hole
   // landing zone: where a 100% shot with this club carries on flat ground (before wind, lie and slope)
   const td = tgtDist(), x = ball.x + dx * td, z = ball.z + dz * td;
   ring.visible = true; ring.position.set(x, H(x, z) + .03, z);
