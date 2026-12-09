@@ -181,6 +181,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
   </div>
   <div id="custom" hidden>
     <div class="crow"><span>Golfer</span><div class="seg" data-f="g"><button type="button" data-v="m">Male</button><button type="button" data-v="f">Female</button></div></div>
+    <div class="crow"><span>Hat</span><div class="seg" data-f="hat"><button type="button" data-v="y">Cap</button><button type="button" data-v="n">No hat</button></div></div>
     <div class="crow"><span>Skin</span><div class="sw" data-f="skin"></div></div>
     <div class="crow"><span>Hair</span><div class="sw" data-f="hair"></div></div>
     <div class="crow"><span>Shirt</span><div class="sw" data-f="shirt"></div></div>
@@ -1256,11 +1257,16 @@ piece(new T.TorusGeometry(.07, .012, 8, 32), GM.trim, spine, v3(0, .525, .01)).r
   for (const sx of [-1, 1]) limb(piece(UNIT, GM.gold, torso), v3(sx * .045, .5, .1), v3(0, .415, .128), .0025); }   // pendant chain
 for (const sx of [-1, 1]) piece(new T.TorusGeometry(.078, .009, 8, 24), GM.trim, torso, v3(sx * .175, .47, 0)).rotation.y = Math.PI / 2;   // gold armhole trim
 GM.hair = gmat('#4a2e1a', .7);
-buildList = custHairM;   // short hair for a made-your-own male golfer
-piece(SPH, GM.hair, headG, v3(0, .034, -.026), v3(.095, .086, .098));
+buildList = custHairM;   // short hair for a made-your-own male golfer: crown with a hairline, short back and sides
+piece(SPH, GM.hair, headG, v3(0, .006, -.024), v3(.096, .09, .1));
+{ const top = piece(new T.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), GM.hair, headG, v3(0, .034, -.004), v3(.099, .07, .104)); top.rotation.x = -.3; }
+for (const sx of [-1, 1]) piece(SPH, GM.hair, headG, v3(sx * .08, -.005, -.025), v3(.022, .05, .055));
 // female golfer extras: hair, ponytail, skort
 buildList = femaleParts;
 piece(SPH, GM.hair, headG, v3(0, -.005, -.02), v3(.097, .085, .1));
+const femaleCrown = [];
+{ const top = piece(new T.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), GM.hair, headG, v3(0, .03, -.006), v3(.101, .092, .106)); top.rotation.x = -.32; femaleCrown.push(top); }   // crown and a hairline above the brows (hidden under a cap)
+for (const sx of [-1, 1]) piece(SPH, GM.hair, headG, v3(sx * .078, -.025, -.03), v3(.032, .075, .065));   // hair falling down the sides, behind the ears
 piece(SPH, GM.hair, headG, v3(0, .0, -.115), v3(.045, .045, .045));
 limb(piece(TAPER, GM.hair, headG), v3(0, -.01, -.12), v3(0, -.17, -.17), .035);
 piece(new T.CylinderGeometry(.155, .215, .22, 28, 1, true), GM.pants, golfer, v3(0, .87, -.05));
@@ -1301,18 +1307,20 @@ const CUSTOM_OPTS = {
   pants: ['#16161a', '#262b38', '#f4f2ee', '#c9b48a', '#6d6a64', '#2e4a7a'],
   shoe: ['#efeeea', '#16161a', '#7a4b2a', '#cf1f2b', '#1f4fa3'],
 };
-let custom = { g: 'm', skin: '#e4b896', hair: '#3b2516', shirt: '#1f4fa3', pants: '#262b38', shoe: '#efeeea' };
+let custom = { g: 'm', hat: 'n', skin: '#e4b896', hair: '#3b2516', shirt: '#1f4fa3', pants: '#262b38', shoe: '#efeeea' };
 try { custom = { ...custom, ...JSON.parse(localStorage.getItem('ff-custom') || '{}') }; } catch (_) {}
 function setCharacter(id) {
   charId = CHARS[id] ? id : 'm'; const C = CHARS[charId];
   const pal = { shoe: '#efeeea', hair: '#4a2e1a', ...C.pal };
-  if (charId === 'c') Object.assign(pal, { skin: custom.skin, hair: custom.hair, shirt: custom.shirt, sleeve: custom.shirt, pants: custom.pants, shoe: custom.shoe, cap: custom.hair });
+  if (charId === 'c') Object.assign(pal, { skin: custom.skin, hair: custom.hair, shirt: custom.shirt, sleeve: custom.shirt, pants: custom.pants, shoe: custom.shoe, cap: custom.shirt });   // the cap matches the shirt
   for (const k in pal) if (GM[k]) GM[k].color.copy(lin(pal[k]));
   const female = charId === 'f' || (charId === 'c' && custom.g === 'f');
   humanParts.forEach(m => { m.visible = charId !== 's'; });
   femaleParts.forEach(m => { m.visible = female; });
-  custHairM.forEach(m => { m.visible = charId === 'c' && custom.g !== 'f'; });
-  capParts.forEach(m => { m.visible = charId === 'm' || charId === 'f'; });   // made-your-own golfers show their hair
+  custHairM.forEach(m => { m.visible = charId === 'c' && custom.g !== 'f' && custom.hat !== 'y'; });
+  const capOn = charId === 'm' || charId === 'f' || (charId === 'c' && custom.hat === 'y');
+  capParts.forEach(m => { m.visible = capOn; });
+  femaleCrown.forEach(m => { m.visible = female && !capOn; });   // made-your-own golfers show their hair
   herlParts.forEach(m => { m.visible = charId === 'h'; });
   mushParts.forEach(m => { m.visible = charId === 's'; });
   SHOULDER_X = charId === 'c' && custom.g === 'f' ? .165 : C.shoulder;
