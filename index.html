@@ -1768,7 +1768,10 @@ function resetMeter() {
   ui.lock.hidden = true; ui.meterWrap.style.opacity = 1;
   ui.meterMsg.textContent = isPutter() ? 'Tap to set speed' : 'Tap to set power';
 }
+// instructions show on your first tee shot and your first putt only, then never again on this phone
 let hintShown = { swing: false, putt: false };
+try { hintShown = { ...hintShown, ...JSON.parse(localStorage.getItem('ff-hints') || '{}') }; } catch (_) {}
+function hintDone() { const k = isPutter() ? 'putt' : 'swing'; if (!hintShown[k]) { hintShown[k] = true; try { localStorage.setItem('ff-hints', JSON.stringify(hintShown)); } catch (_) {} } ui.hint.style.opacity = 0; }
 function showHintOnce() {
   const k = isPutter() ? 'putt' : 'swing';
   ui.hint.innerHTML = isPutter() ? 'Drag the aim point on the green; it shows its distance.<br>Tap the lower screen for speed (full bar = your putter range), then on the white line.' : 'Drag sideways to aim, up or down to raise the camera.<br>Tap the lower part of the screen to set power, then again on the white line.';
@@ -1831,7 +1834,7 @@ function swingTap(ts) {
   unlockAudio();
   if (state !== 'address') return;
   if (ts !== undefined && meter.phase !== 'done') meter.pos = meterAt(ts);
-  hintShown.swing = true; ui.hint.style.opacity = 0;
+  hintDone();
   if (meter.phase === 'power') {
     meter.power = meterPower();
     if (meter.power < 0.03) return;
@@ -1861,7 +1864,7 @@ glc.addEventListener('pointerdown', e => {
       if (front && Math.hypot(e.clientX - mx, e.clientY - (my - 28)) < 62) { aimDrag.mode = 'ring'; dragRing(e, true); }
     }
     try { glc.setPointerCapture(e.pointerId); } catch (_) {}
-    hintShown.swing = true; ui.hint.style.opacity = 0;
+    hintDone();
     return;
   }
 });
