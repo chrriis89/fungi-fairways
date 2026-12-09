@@ -28,9 +28,7 @@ Choose a course in the picker before each round:
 - **Mushroom Forest:** two original holes.
 - **Pebble Beach (18 holes, par 72):** every hole built from real map outlines (OpenStreetMap) and real elevation data, with the Pacific all around. Unofficial fan recreation; see `assets/CREDITS.md`.
 
-- **Old Town Temecula (hole 1 of 9):** a par 4 straight down Front Street from Sam Hicks Monument Park to a green in the 4th Street intersection, between the real Old Town buildings. Hit a wall and the ball bounces back; land on a roof and it's +1. Murrieta Creek is a water hazard.
 
-To build a city hole: `tools/build_city_hole.py` (usage in the file).
 To build another real hole: download OpenStreetMap data for the area and Terrarium elevation tiles, then run `tools/build_osm_hole.py` (usage in the file).
 
 ### Mushroom Forest
@@ -39,7 +37,7 @@ To build another real hole: download OpenStreetMap data for the area and Terrari
 - **Hole 1** (par 4, ~400 yd dogleg right)
 - **Hole 2** (par 3, ~175 yd from an elevated tee, all carry over the crab's pond to a bunkered green)
 
-Pick Thomas, Anna, The Great Herloomsi, or Fun Guy (a mushroom with arms) before each round. The pin moves to a new spot on the green every time you play a hole. The end-of-hole card shows your running total.
+Before each round, pick a golfer (Thomas, Anna, The Great Heirloomsi, Fun Guy the mushroom, or make your own: gender, skin, hair, shirt, pants and shoes), then a course. The pin moves to a new spot on the green every time you play a hole. The end-of-hole card shows your running total.
 
 ### Hole 1 details
 - Giant mushrooms: fly over them, or bounce off their stems and caps

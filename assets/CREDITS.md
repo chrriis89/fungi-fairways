@@ -17,6 +17,5 @@ All files in this folder come from [Poly Haven](https://polyhaven.com) and are r
 | `courses/pebble7.json` (elevation) | [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Terrarium, zoom 15), from USGS 3DEP and other public sources | See the dataset's attribution list |
 
 Built with `tools/build_osm_hole.py`. "Pebble Beach" is a trademark of its owner; this is an unofficial fan recreation for personal use.
-| `courses/temecula/hole1.json` | Streets, buildings, trees and Murrieta Creek in Old Town Temecula from [OpenStreetMap](https://www.openstreetmap.org/copyright); terrain from AWS Terrain Tiles | © OpenStreetMap contributors, ODbL 1.0 |
 
-Built with `tools/build_city_hole.py` (city holes) and `tools/build_osm_hole.py` (mapped golf courses).
+Built with `tools/build_osm_hole.py`.

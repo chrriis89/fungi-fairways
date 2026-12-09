@@ -109,13 +109,28 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 #pick{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 16px);background:linear-gradient(rgba(10,10,20,0) 35%,rgba(10,10,20,.5))}
 #pick .sheet{background:#fff8ec;color:#2a1f2e;border-radius:24px;padding:18px 16px 16px;width:min(420px,100%);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 #pick h2{margin:0;font-size:24px;line-height:1.1}
-#pick .opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:14px 0}
+#pick .opts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:14px 0}
 #pick .opts:not(.courses) button{font-size:12.5px;line-height:1.1;padding:8px 2px}
 #pick .opts button{border:2px solid rgba(42,31,46,.15);background:#fff;border-radius:16px;padding:10px 4px;color:#2a1f2e;font-size:14px;font-weight:600;min-height:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
 #pick .opts button.on{border-color:var(--red);background:#ffece9}
 #pick .opts svg{width:40px;height:48px}
 #pick h3{margin:2px 0 0;font-size:16px;text-align:left}
-#pick .courses{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px}
+#pick .courses{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
+#pick .golfers button{font-size:11.5px;line-height:1.1;padding:8px 1px;min-height:92px}
+#pick .golfers svg{width:34px;height:42px}
+#custom{text-align:left;margin:-6px 0 10px;display:flex;flex-direction:column;gap:5px}
+#pick .sheet.custom .golfers button{min-height:0;padding:5px 1px;font-size:10.5px}
+#pick .sheet.custom .golfers svg{width:24px;height:30px}
+#pick .sheet.custom h2{font-size:20px}
+#custom .crow{display:flex;align-items:center;gap:10px}
+#custom .crow>span{width:52px;flex:none;font-size:14px;font-weight:600}
+#custom .seg{display:flex;gap:6px}
+#custom .seg button{font:inherit;font-size:14px;font-weight:600;padding:4px 14px;border-radius:999px;border:2px solid rgba(42,31,46,.15);background:#fff;color:#2a1f2e}
+#custom .seg button.on{border-color:var(--red);background:#ffece9}
+#custom .sw{display:flex;gap:5px;flex-wrap:wrap}
+#custom .sw button{width:26px;height:26px;border-radius:50%;border:2px solid rgba(42,31,46,.2);padding:0}
+#custom .sw button.on{box-shadow:0 0 0 2px #fff8ec,0 0 0 4px var(--red)}
+#pick .back{display:block;margin:8px auto 0;font:inherit;font-size:14px;font-weight:600;color:#6a5a6e;background:none;border:0;padding:6px}
 #pick .courses button{min-height:60px;font-size:14px;line-height:1.15}
 #pick .courses small{font-size:12px;font-weight:500;opacity:.75}
 #pick .row2{display:flex;align-items:center;gap:8px;margin:-4px 0 12px;font-size:14px;flex-wrap:wrap}
@@ -156,22 +171,32 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 <div id="boostChip" hidden>Rainbow shot ready</div>
 <div id="toast"></div>
 <div id="done" hidden><div class="card"><h1 id="doneTitle">Par!</h1><p id="doneText">4 strokes on a par 4</p><p id="doneTotal" class="tot"></p><div id="scorecard"></div><button id="next" type="button">Next hole</button><button id="again" class="ghost" type="button">Replay hole</button></div></div>
-<div id="pick" hidden><div class="sheet"><h2>Choose your golfer</h2>
-  <div class="opts">
+<div id="pick" hidden><div class="sheet"><div id="stepGolfer"><h2>Choose your golfer</h2>
+  <div class="opts golfers">
     <button type="button" data-c="m"><svg viewBox="0 0 40 48" aria-hidden="true"><circle cx="20" cy="10" r="6" fill="#b98466"/><path d="M13 8a7 6 0 0 1 14 0h4v2H13z" fill="#1f2b45"/><path d="M12 18h16l2 14H10z" fill="#d8d2c6"/><path d="M12 32h7l-1 15h-5zM21 32h7l-1 15h-5z" fill="#262b38"/></svg>Thomas</button>
     <button type="button" data-c="f"><svg viewBox="0 0 40 48" aria-hidden="true"><path d="M26 8q6 2 4 12l-3-1q1-6-1-8z" fill="#4a2e1a"/><circle cx="20" cy="10" r="6" fill="#d9a585"/><path d="M13 8a7 6 0 0 1 14 0h4v2H13z" fill="#e9a3b8"/><path d="M12 18h16l2 12H10z" fill="#e9a3b8"/><path d="M10 30h20l2 6H8z" fill="#e8e5df"/><path d="M14 36h4l-1 11h-3zM22 36h4l-1 11h-3z" fill="#d9a585"/></svg>Anna</button>
-    <button type="button" data-c="h"><svg viewBox="0 0 40 48" aria-hidden="true"><circle cx="20" cy="10" r="6" fill="#c9946c"/><path d="M14.5 12.5a5.8 5.8 0 0 0 11 0q-5.500 2-11 0z" fill="#8d8379"/><path d="M13.8 8a6.3 6.3 0 0 1 12.4 0q-6.200-3.500-12.400 0z" fill="#17120f"/><path d="M8 19l5-1v6zM32 19l-5-1v6z" fill="#c9946c"/><path d="M13 18h14l1 14H12z" fill="#cf1f2b"/><path d="M16 18l4 5 4-5" fill="none" stroke="#111114" stroke-width="1.4"/><path d="M17 18.500l3 6 3-6" fill="none" stroke="#e6b93c" stroke-width=".7"/><rect x="18.800" y="24" width="2.400" height="2.600" fill="#e6b93c"/><path d="M12 32h7l-1 15h-5zM21 32h7l-1 15h-5z" fill="#121214"/></svg>The Great Herloomsi</button>
+    <button type="button" data-c="h"><svg viewBox="0 0 40 48" aria-hidden="true"><circle cx="20" cy="10" r="6" fill="#c9946c"/><path d="M14.5 12.5a5.8 5.8 0 0 0 11 0q-5.500 2-11 0z" fill="#8d8379"/><path d="M13.8 8a6.3 6.3 0 0 1 12.4 0q-6.200-3.500-12.400 0z" fill="#17120f"/><path d="M8 19l5-1v6zM32 19l-5-1v6z" fill="#c9946c"/><path d="M13 18h14l1 14H12z" fill="#cf1f2b"/><path d="M16 18l4 5 4-5" fill="none" stroke="#111114" stroke-width="1.4"/><path d="M17 18.500l3 6 3-6" fill="none" stroke="#e6b93c" stroke-width=".7"/><rect x="18.800" y="24" width="2.400" height="2.600" fill="#e6b93c"/><path d="M12 32h7l-1 15h-5zM21 32h7l-1 15h-5z" fill="#121214"/></svg>The Great Heirloomsi</button>
     <button type="button" data-c="s"><svg viewBox="0 0 40 48" aria-hidden="true"><path d="M3 20a17 15 0 0 1 34 0z" fill="#c22a1c"/><circle cx="12" cy="13" r="2.5" fill="#f6efe0"/><circle cx="22" cy="9" r="3" fill="#f6efe0"/><circle cx="30" cy="15" r="2" fill="#f6efe0"/><path d="M13 20h14l2 26H11z" fill="#efe6d3"/><circle cx="17" cy="26" r="1.8" fill="#111"/><circle cx="23" cy="26" r="1.8" fill="#111"/><path d="M11 30l-7 6M29 30l7 6" stroke="#efe6d3" stroke-width="3.5" stroke-linecap="round"/></svg>Fun Guy</button>
+    <button type="button" data-c="c"><svg viewBox="0 0 40 48" aria-hidden="true"><circle cx="20" cy="10" r="6" fill="#d8d0c6"/><path d="M12 18h16l2 14H10z" fill="#d8d0c6"/><path d="M12 32h7l-1 15h-5zM21 32h7l-1 15h-5z" fill="#d8d0c6"/><circle cx="29" cy="31" r="8" fill="#e0382c"/><path d="M29 27v8M25 31h8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>Make your own</button>
   </div>
-  <h3>Course</h3>
+  <div id="custom" hidden>
+    <div class="crow"><span>Golfer</span><div class="seg" data-f="g"><button type="button" data-v="m">Male</button><button type="button" data-v="f">Female</button></div></div>
+    <div class="crow"><span>Skin</span><div class="sw" data-f="skin"></div></div>
+    <div class="crow"><span>Hair</span><div class="sw" data-f="hair"></div></div>
+    <div class="crow"><span>Shirt</span><div class="sw" data-f="shirt"></div></div>
+    <div class="crow"><span>Pants</span><div class="sw" data-f="pants"></div></div>
+    <div class="crow"><span>Shoes</span><div class="sw" data-f="shoe"></div></div>
+  </div>
+  <button id="toCourse" class="go" type="button">Next: choose course</button></div>
+  <div id="stepCourse" hidden><h2>Choose your course</h2>
   <div class="opts courses">
     <button type="button" data-k="forest">Mushroom Forest<small>2 holes</small></button>
     <button type="button" data-k="pebble">Pebble Beach<small>18 holes · par 72</small></button>
-    <button type="button" data-k="temecula">Old Town Temecula<small>Hole 1 · par 4</small></button>
   </div>
   <div class="row2"><label for="startHole">Start at hole</label><select id="startHole"></select><button type="button" id="resume" hidden></button></div>
   <p class="credit" id="mapCredit" hidden>Course map © OpenStreetMap contributors</p>
-  <button id="pickGo" class="go" type="button">Tee off</button></div></div>
+  <button id="pickGo" class="go" type="button">Tee off</button>
+  <button id="backGolfer" class="back" type="button">‹ Change golfer</button></div></div></div>
 <div id="loading">Growing mushrooms…</div>
 <script src="vendor/three.min.js"></script>
 <script>
@@ -181,15 +206,13 @@ const $ = id => document.getElementById(id);
 const COURSES = {
   forest: { name: 'Mushroom Forest', holes: [0, 1] },
   pebble: { name: 'Pebble Beach', holes: Array.from({ length: 18 }, (_, i) => 2 + i) },
-  temecula: { name: 'Old Town Temecula', holes: [20] },
 };
 const PEBBLE_PARS = [4, 5, 4, 4, 3, 5, 3, 4, 4, 4, 4, 3, 4, 5, 4, 4, 3, 5];
 const MAP_FILES = {}; PEBBLE_PARS.forEach((_, i) => { MAP_FILES[2 + i] = `assets/courses/pebble/hole${i + 1}.json`; });
-MAP_FILES[20] = 'assets/courses/temecula/hole1.json';
 // #hole-N[-sSCORES][-cCHARACTER][-kCOURSE][-p]
 //   SCORES: strokes on the course's earlier holes, dot separated, _ for a hole not played; -p: show the picker
 const HASHP = (() => {
-  const m = location.hash.match(/^#hole-(\d+)(?:-s([\d._]+))?(?:-c([mfsh]))?(?:-k([a-z]+))?(-p)?$/);
+  const m = location.hash.match(/^#hole-(\d+)(?:-s([\d._]+))?(?:-c([mfshc]))?(?:-k([a-z]+))?(-p)?$/);
   const k = m && m[4] && COURSES[m[4]] ? m[4] : 'forest', holes = COURSES[k].holes;
   const n = m ? Math.max(1, Math.min(holes.length, +m[1])) : 1;
   const scores = (m && m[2] ? m[2].split('.') : []).slice(0, n - 1).map(v => v === '_' || v === '' ? null : +v);
@@ -243,7 +266,6 @@ const HOLES = [
     powerUps: [[134, -6], [144, 7]] },
   // Pebble Beach 1-18: geometry, terrain and trees come from assets/courses/pebble/holeN.json (built from OpenStreetMap)
   ...PEBBLE_PARS.map((par, i) => ({ par, ref: i + 1, seed: 1900 + i, fwHalf: 10, fromMap: true })),
-  { par: 4, ref: 1, seed: 92590, fwHalf: 9, fromMap: true },   // 20: Old Town Temecula 1, Front Street (built from OpenStreetMap streets and buildings)
 ];
 function mapHole(h, M) {   // turn a map file into the fields the engine expects
   const gp = M.polys.green.find(poly => pip(poly, M.greenPin[0], M.greenPin[1])) || M.polys.green[0];
@@ -1215,11 +1237,11 @@ for (const sx of [-1, 1]) {
 }
 piece(SPH, GM.lip, headG, v3(0, -.052, .083), v3(.026, .007, .008));
 piece(SPH, GM.skin, headG, v3(0, -.085, .055), v3(.04, .03, .04));   // chin
-const capParts = [], herlParts = [];
+const capParts = [], herlParts = [], custHairM = [];
 buildList = capParts;
 piece(new T.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), GM.cap, headG, v3(0, .03, -.005), v3(.1, .085, .107));
 piece(new T.CylinderGeometry(1, 1, 1, 20, 1, false, -Math.PI / 2, Math.PI), GM.cap, headG, v3(0, .035, .06), v3(.095, .008, .09));
-// The Great Herloomsi: black hair, thin gold chain, basketball jersey with a number (arms bare), black joggers
+// The Great Heirloomsi: black hair, thin gold chain, basketball jersey with a number (arms bare), black joggers
 buildList = herlParts;
 GM.blackHair = gmat('#17120f', .6); GM.stubble = gmat('#8d8379', .9); GM.trim = gmat('#111114', .7); GM.gold = gmat('#e6b93c', .25, 1);
 piece(SPH, GM.blackHair, headG, v3(0, .034, -.026), v3(.095, .086, .098));   // short crop, set back from the forehead
@@ -1233,8 +1255,10 @@ piece(new T.TorusGeometry(.07, .012, 8, 32), GM.trim, spine, v3(0, .525, .01)).r
   const pend = piece(new T.PlaneGeometry(.038, .038), new T.MeshStandardMaterial({ map: gTex, transparent: true, roughness: .3, metalness: .8, side: T.DoubleSide }), torso, v3(0, .4, .129)); pend.castShadow = false;   // gold "G" pendant
   for (const sx of [-1, 1]) limb(piece(UNIT, GM.gold, torso), v3(sx * .045, .5, .1), v3(0, .415, .128), .0025); }   // pendant chain
 for (const sx of [-1, 1]) piece(new T.TorusGeometry(.078, .009, 8, 24), GM.trim, torso, v3(sx * .175, .47, 0)).rotation.y = Math.PI / 2;   // gold armhole trim
-// female golfer extras: hair, ponytail, skort
 GM.hair = gmat('#4a2e1a', .7);
+buildList = custHairM;   // short hair for a made-your-own male golfer
+piece(SPH, GM.hair, headG, v3(0, .034, -.026), v3(.095, .086, .098));
+// female golfer extras: hair, ponytail, skort
 buildList = femaleParts;
 piece(SPH, GM.hair, headG, v3(0, -.005, -.02), v3(.097, .085, .1));
 piece(SPH, GM.hair, headG, v3(0, .0, -.115), v3(.045, .045, .045));
@@ -1265,19 +1289,33 @@ const HEADS = { wood: piece(SPH, GM.wood, golfer, null, v3(.062, .03, .052)), ir
 const CHARS = {
   m: { name: 'Thomas', pal: { skin: '#b98466', shirt: '#e8e4dc', sleeve: '#dcd7cc', pants: '#262b38', cap: '#1f2b45' }, shoulder: .18 },
   f: { name: 'Anna', pal: { skin: '#d9a585', shirt: '#e9a3b8', sleeve: '#e094ab', pants: '#f4f2ee', cap: '#e9a3b8' }, shoulder: .165 },
-  h: { name: 'The Great Herloomsi', pal: { skin: '#c9946c', shirt: '#cf1f2b', sleeve: '#c9946c', pants: '#121214', cap: '#121214' }, shoulder: .185 },
+  h: { name: 'The Great Heirloomsi', pal: { skin: '#c9946c', shirt: '#cf1f2b', sleeve: '#c9946c', pants: '#121214', cap: '#121214' }, shoulder: .185 },
+  c: { name: 'Your golfer', pal: {}, shoulder: .175 },
   s: { name: 'Fun Guy', pal: { skin: '#efe6d3', sleeve: '#efe6d3' }, shoulder: .17 },
 };
 let charId = 'm', SHOULDER_X = .18;
+const CUSTOM_OPTS = {
+  skin: ['#f3d3bd', '#e4b896', '#c9946c', '#a86e4a', '#7c4a2f', '#4f2e1d'],
+  hair: ['#151110', '#3b2516', '#6b4425', '#b07b3e', '#e2c27a', '#a8a29a', '#b8432c'],
+  shirt: ['#f2f0ea', '#16161a', '#cf1f2b', '#1f4fa3', '#2f8a4a', '#e9a3b8', '#f2c230', '#6a3fa0'],
+  pants: ['#16161a', '#262b38', '#f4f2ee', '#c9b48a', '#6d6a64', '#2e4a7a'],
+  shoe: ['#efeeea', '#16161a', '#7a4b2a', '#cf1f2b', '#1f4fa3'],
+};
+let custom = { g: 'm', skin: '#e4b896', hair: '#3b2516', shirt: '#1f4fa3', pants: '#262b38', shoe: '#efeeea' };
+try { custom = { ...custom, ...JSON.parse(localStorage.getItem('ff-custom') || '{}') }; } catch (_) {}
 function setCharacter(id) {
   charId = CHARS[id] ? id : 'm'; const C = CHARS[charId];
-  for (const k in C.pal) GM[k].color.copy(lin(C.pal[k]));
+  const pal = { shoe: '#efeeea', hair: '#4a2e1a', ...C.pal };
+  if (charId === 'c') Object.assign(pal, { skin: custom.skin, hair: custom.hair, shirt: custom.shirt, sleeve: custom.shirt, pants: custom.pants, shoe: custom.shoe, cap: custom.hair });
+  for (const k in pal) if (GM[k]) GM[k].color.copy(lin(pal[k]));
+  const female = charId === 'f' || (charId === 'c' && custom.g === 'f');
   humanParts.forEach(m => { m.visible = charId !== 's'; });
-  femaleParts.forEach(m => { m.visible = charId === 'f'; });
-  capParts.forEach(m => { m.visible = charId === 'm' || charId === 'f'; });
+  femaleParts.forEach(m => { m.visible = female; });
+  custHairM.forEach(m => { m.visible = charId === 'c' && custom.g !== 'f'; });
+  capParts.forEach(m => { m.visible = charId === 'm' || charId === 'f'; });   // made-your-own golfers show their hair
   herlParts.forEach(m => { m.visible = charId === 'h'; });
   mushParts.forEach(m => { m.visible = charId === 's'; });
-  SHOULDER_X = C.shoulder;
+  SHOULDER_X = charId === 'c' && custom.g === 'f' ? .165 : C.shoulder;
   try { localStorage.setItem('ff-char', charId); } catch (_) {}
 }
 const SW = { pivot: new T.Vector3(), H0: new T.Vector3(), ballL: new T.Vector3(), n: new T.Vector3(), c0: new T.Vector3(), len: 1 };
@@ -2207,7 +2245,8 @@ function updateCamera(dt) {
     kp = 1 - Math.exp(-dt * (fly.dragging ? 8 : 2)); if (fly.dragging) kl = 1 - Math.exp(-dt * 10);
   } else if (picking) {
     const [dx, dz] = aimDir(), rx = -dz, rz = dx, g = golfer.position;
-    tgtPos.set(g.x + rx * 5.6 + dx * 1.8, g.y + 1.5, g.z + rz * 5.6 + dz * 1.8); tgtLook.set(g.x + rx * .3, g.y + .3, g.z + rz * .3);   // look low so the golfer shows above the picker panel
+    const cz = charId === 'c' && !$('stepGolfer').hidden, PK = [7, 1.4, .3], cd = cz ? PK[0] : 5.6;   // customizing: pull back so the golfer fits above the taller panel
+    tgtPos.set(g.x + rx * cd + dx * 1.8, g.y + (cz ? PK[1] : 1.5), g.z + rz * cd + dz * 1.8); tgtLook.set(g.x + rx * .3, g.y + (cz ? PK[2] : .3), g.z + rz * .3);   // customizing: golfer higher on screen, above the taller panel   // look low so the golfer shows above the picker panel
   } else if (state === 'address') {
     const [dx, dz] = aimDir(aimDrag ? aimDrag.camYaw : yaw), pt = isPutter();   // hold the camera still while the ring is dragged
     const lf = camLift, l2 = lf * lf, carry = CLUBS[clubI].carry;   // camLift 0 = behind the golfer, 1 = high over the shot
@@ -2391,9 +2430,23 @@ let picking = false;
   let saved = 'm'; try { saved = localStorage.getItem('ff-char') || 'm'; } catch (_) {}
   setCharacter(HASH_CHAR || saved);
   const pickEl = $('pick'), opts = [...pickEl.querySelectorAll('[data-c]')];
-  const mark = () => opts.forEach(b => b.classList.toggle('on', b.dataset.c === charId));
+  const step = n => { $('stepGolfer').hidden = n !== 1; $('stepCourse').hidden = n !== 2; try { sessionStorage.setItem('ff-step', n); } catch (_) {} };
+  const markCustom = () => {
+    pickEl.querySelectorAll('#custom [data-f]').forEach(row => row.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === custom[row.dataset.f])));
+  };
+  pickEl.querySelectorAll('#custom .sw').forEach(row => {   // colour swatches
+    row.innerHTML = CUSTOM_OPTS[row.dataset.f].map(c => `<button type="button" data-v="${c}" style="background:${c}" aria-label="${row.dataset.f} ${c}"></button>`).join('');
+  });
+  pickEl.querySelectorAll('#custom [data-f]').forEach(row => row.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    custom[row.dataset.f] = b.dataset.v; try { localStorage.setItem('ff-custom', JSON.stringify(custom)); } catch (_) {}
+    setCharacter('c'); markCustom();
+  }));
+  const mark = () => { opts.forEach(b => b.classList.toggle('on', b.dataset.c === charId)); $('custom').hidden = charId !== 'c'; pickEl.querySelector('.sheet').classList.toggle('custom', charId === 'c' && !$('stepGolfer').hidden); markCustom(); };
   opts.forEach(b => { b.onclick = () => { setCharacter(b.dataset.c); mark(); }; });
-  $('pickGo').onclick = () => { picking = false; pickEl.hidden = true; showHintOnce(); };
+  $('toCourse').onclick = () => { step(2); mark(); };
+  $('backGolfer').onclick = () => { step(1); mark(); };
+  $('pickGo').onclick = () => { picking = false; pickEl.hidden = true; step(1); showHintOnce(); };
   const copts = [...pickEl.querySelectorAll('[data-k]')];
   copts.forEach(b => { b.classList.toggle('on', b.dataset.k === HASHP.k); b.onclick = () => { if (b.dataset.k === HASHP.k) return; location.hash = `hole-1-c${charId}-k${b.dataset.k}-p`; location.reload(); }; });
   $('mapCredit').hidden = !MAPD;
@@ -2402,7 +2455,11 @@ let picking = false;
   sel.onchange = () => { location.hash = `hole-${sel.value}-c${charId}-k${HASHP.k}-p`; location.reload(); };
   let saved2 = null; try { saved2 = JSON.parse(localStorage.getItem('ff-round') || 'null'); } catch (_) {}
   if (saved2 && !location.hash && saved2.hash) { const r = $('resume'); r.hidden = false; r.textContent = `Continue: ${saved2.course}, hole ${saved2.hole}`; r.onclick = () => { location.hash = saved2.hash.replace(/-p$/, ''); location.reload(); }; }
-  if (HASHP.p || (HOLE_N === 1 && !HASH_CHAR)) { picking = true; pickEl.hidden = false; mark(); }   // choose a golfer and course at the start of each round
+  if (HASHP.p || (HOLE_N === 1 && !HASH_CHAR)) {   // choose a golfer, then a course, at the start of each round
+    picking = true; pickEl.hidden = false; mark();
+    let st = 1; try { st = HASHP.p && sessionStorage.getItem('ff-step') === '2' ? 2 : 1; } catch (_) {}
+    step(st);
+  }
 }
 reset();
 if (picking) ui.hint.style.opacity = 0;
