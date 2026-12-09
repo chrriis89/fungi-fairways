@@ -40,6 +40,9 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 #gridBtn.on{background:#f2d14b;color:#1a1620;border-color:#f2d14b}
 #aimL{left:max(8px,env(safe-area-inset-left,0px))}
 #aimR{right:max(8px,env(safe-area-inset-right,0px))}
+.aim.ud{right:max(8px,env(safe-area-inset-right,0px));height:46px;font-size:30px;padding:8px 0 0}
+#aimU{top:calc(44% - 54px)}
+#aimD{top:calc(44% + 70px);padding:0 0 10px}
 .aim:active,#club button:active,#fly:active,#gridBtn:active{transform:scale(.94)}
 #bottom{position:fixed;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 10px);display:flex;justify-content:space-between;align-items:flex-end;gap:8px;pointer-events:none}
 #lie{display:flex;align-items:center;gap:10px;padding:6px 12px 6px 6px;border-radius:50px 18px 18px 50px}
@@ -133,6 +136,8 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 <button id="gridBtn" type="button" hidden>Move grid</button>
 <button id="aimL" class="aim" type="button" aria-label="Aim left">‹</button>
 <button id="aimR" class="aim" type="button" aria-label="Aim right">›</button>
+<button id="aimU" class="aim ud" type="button" aria-label="Aim farther">⌃</button>
+<button id="aimD" class="aim ud" type="button" aria-label="Aim shorter">⌄</button>
 <div id="hint">Drag sideways to aim, up or down to raise the camera.<br>Tap the lower part of the screen to set power, then again on the white line.</div>
 <div id="meterWrap">
   <div id="meterLbl"><span id="meterMsg">Tap to set power</span><b id="meterPct">0%</b></div>
@@ -1817,6 +1822,7 @@ ui.gridBtn.onclick = () => {
 };
 addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); swingTap(e.timeStamp); }
+  if (state === 'address' && meter.phase === 'power' && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) { e.preventDefault(); nudgeDist(e.code === 'ArrowUp' ? 1 : -1); }
   if (state === 'address' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { yaw += (e.code === 'ArrowLeft' ? -1 : 1) * (isPutter() ? .25 : 1) * DEG; updateLieUI(); }
 });
 document.addEventListener('gesturestart', e => e.preventDefault());
@@ -1824,6 +1830,14 @@ for (const [id, d] of [['aimL', -1], ['aimR', 1]]) {
   const b = $(id);
   b.addEventListener('pointerdown', e => { e.preventDefault(); unlockAudio(); if (state !== 'address' || meter.phase !== 'power' || putt || swing.phase !== 'addr') return; aimHold = d; aimHoldT = 0; yaw += d * (isPutter() ? .15 : .4) * DEG; updateLieUI(); });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { aimHold = 0; });
+}
+// up / down: move the aim spot farther or shorter (1 ft steps when putting, 1 yd otherwise); hold to keep going
+let distHold = 0, distHoldT = 0;
+function nudgeDist(d) { const c = CLUBS[clubI]; aimDist = tgtDist() + d * (c.putter ? 1 / 3 : 1); aimDist = c.putter ? clamp(aimDist, .3, c.carry * 1.6) : clamp(aimDist, 5, c.carry); }
+for (const [id, d] of [['aimU', 1], ['aimD', -1]]) {
+  const b = $(id);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); unlockAudio(); if (state !== 'address' || meter.phase !== 'power' || swing.phase !== 'addr') return; distHold = d; distHoldT = 0; nudgeDist(d); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { distHold = 0; });
 }
 function cycleClub(d) {
   if (state !== 'address' || meter.phase !== 'power' || putt || swing.phase !== 'addr') return;
@@ -2301,6 +2315,7 @@ function frameBody(now) {
     aimHoldT += dt; const rate = (isPutter() ? 4 : 14) * (aimHoldT > .6 ? 2.5 : 1);
     yaw += aimHold * rate * DEG * dt; updateLieUI();
   }
+  if (state === 'address' && distHold) { distHoldT += dt; if (distHoldT > .35) nudgeDist(distHold * dt * (distHoldT > 1.2 ? 30 : 10)); }
   for (const m of wobbling) {
     m.wob *= Math.exp(-dt * 2.2);
     if (m.wob < .01) { m.wob = 0; placeShroom(m, 1); wobbling.delete(m); }
