@@ -13,10 +13,10 @@ All files in this folder come from [Poly Haven](https://polyhaven.com) and are r
 
 | File | Source | Licence |
 |---|---|---|
-| `courses/pebble/*.json`, `courses/journey/*.json` | Hole outlines, tees, bunkers, water and coastline from [OpenStreetMap](https://www.openstreetmap.org/copyright) | © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/) |
-| `courses/pebble/*.json`, `courses/journey/*.json` (elevation) | [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Terrarium, zoom 15), from USGS 3DEP and other public sources | See the dataset's attribution list |
+| `courses/pebble/*.json`, `courses/journey/*.json`, `courses/tuhaye/*.json` | Hole outlines, tees, bunkers, water and coastline from [OpenStreetMap](https://www.openstreetmap.org/copyright) | © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/) |
+| `courses/pebble/*.json`, `courses/journey/*.json`, `courses/tuhaye/*.json` (elevation) | [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Terrarium, zoom 15), from USGS 3DEP and other public sources | See the dataset's attribution list |
 
-Built with `tools/build_osm_hole.py`. "Pebble Beach" and "Journey at Pechanga" are trademarks of their owners; these are unofficial fan recreations for personal use.
+Built with `tools/build_osm_hole.py`. "Pebble Beach", "Journey at Pechanga" and "Tuhaye" are trademarks of their owners; these are unofficial fan recreations for personal use.
 
 Built with `tools/build_osm_hole.py`.
 

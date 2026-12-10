@@ -196,6 +196,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
     <button type="button" data-k="forest">Mushroom Forest<small>2 holes</small></button>
     <button type="button" data-k="pebble">Pebble Beach<small>18 holes · par 72</small></button>
     <button type="button" data-k="journey">Journey at Pechanga<small>18 holes · par 72</small></button>
+    <button type="button" data-k="tuhaye">Tuhaye, Park City<small>18 holes · par 72</small></button>
   </div>
   <div class="row2"><label for="startHole">Start at hole</label><select id="startHole"></select><button type="button" id="resume" hidden></button></div>
   <p class="credit" id="mapCredit" hidden>Course map © OpenStreetMap contributors</p>
@@ -211,11 +212,14 @@ const COURSES = {
   forest: { name: 'Mushroom Forest', holes: [0, 1] },
   pebble: { name: 'Pebble Beach', holes: Array.from({ length: 18 }, (_, i) => 2 + i) },
   journey: { name: 'Journey at Pechanga', holes: Array.from({ length: 18 }, (_, i) => 20 + i) },
+  tuhaye: { name: 'Tuhaye', holes: Array.from({ length: 18 }, (_, i) => 38 + i) },
 };
 const PEBBLE_PARS = [4, 5, 4, 4, 3, 5, 3, 4, 4, 4, 4, 3, 4, 5, 4, 4, 3, 5];
 const JOURNEY_PARS = [5, 4, 3, 4, 4, 4, 4, 3, 5, 4, 5, 4, 4, 4, 3, 5, 3, 4];
 const MAP_FILES = {}; PEBBLE_PARS.forEach((_, i) => { MAP_FILES[2 + i] = `assets/courses/pebble/hole${i + 1}.json`; });
 JOURNEY_PARS.forEach((_, i) => { MAP_FILES[20 + i] = `assets/courses/journey/hole${i + 1}.json`; });
+const TUHAYE_PARS = [4, 3, 5, 4, 4, 5, 4, 3, 4, 4, 4, 4, 5, 3, 4, 4, 3, 5];
+TUHAYE_PARS.forEach((_, i) => { MAP_FILES[38 + i] = `assets/courses/tuhaye/hole${i + 1}.json`; });
 // #hole-N[-sSCORES][-cCHARACTER][-kCOURSE][-p]
 //   SCORES: strokes on the course's earlier holes, dot separated, _ for a hole not played; -p: show the picker
 const HASHP = (() => {
@@ -275,13 +279,15 @@ const HOLES = [
   ...PEBBLE_PARS.map((par, i) => ({ par, ref: i + 1, seed: 1900 + i, fwHalf: 10, fromMap: true })),
   // Journey at Pechanga 1-18 (Temecula hills, inland): assets/courses/journey/holeN.json
   ...JOURNEY_PARS.map((par, i) => ({ par, ref: i + 1, seed: 2700 + i, fwHalf: 12, fromMap: true, inland: true })),
+  // Tuhaye at Talisker Club, Utah (mountain course): assets/courses/tuhaye/holeN.json
+  ...TUHAYE_PARS.map((par, i) => ({ par, ref: i + 1, seed: 3300 + i, fwHalf: 12, fromMap: true, inland: true, mountains: true })),
 ];
 function mapHole(h, M) {   // turn a map file into the fields the engine expects
   const gp = M.polys.green.find(poly => pip(poly, M.greenPin[0], M.greenPin[1])) || M.polys.green[0];
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of gp) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
   const len = M.line.reduce((a, p, i) => i ? a + Math.hypot(p[0] - M.line[i - 1][0], p[1] - M.line[i - 1][1]) : 0, 0);
   const area = (M.box.x1 - M.box.x0) * (M.box.z1 - M.box.z0);
-  return { ...h, par: M.par || h.par, map: h.inland ? { ...M, inland: true } : M, greenPoly: gp, bound: { ...M.box }, ext: { ...M.box }, cup: M.greenPin, green: [(x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2],
+  return { ...h, par: M.par || h.par, map: h.inland ? { ...M, inland: true, mountains: !!h.mountains } : M, greenPoly: gp, bound: { ...M.box }, ext: { ...M.box }, cup: M.greenPin, green: [(x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2],
     pond: [1e5, 1e5, 1, 1], bunkers: [], fw: M.line, shrooms: [], tilt: [0, 0], teeLift: 0, teeBlend: 1.7, nShrooms: Math.round(20 + area / 3000),
     powerUps: (M.par || h.par) >= 4 ? (M.city ? [[len * .5, -3], [len * .68, 3]] : [[len * .55, -7], [len * .7, 8]]) : [], yards: parseInt((M.dist && M.dist.blue) || len) };
 }
@@ -776,7 +782,7 @@ terrainMat.onBeforeCompile = sh => {
     sea.position.y = inland ? WATER_Y + 2.4 : WATER_Y; sea.receiveShadow = true; scene.add(sea);
     const hillM = new T.MeshStandardMaterial({ color: lin('#3c4a2c'), roughness: 1, flatShading: true });
     for (let k = 0; k < 14; k++) {
-      const a = -.35 + k * .2 + rr(-.05, .05), d = rr(2400, 3200), hgt = rr(90, 260), hill = new T.Mesh(new T.ConeGeometry(rr(500, 900), hgt, 9, 3), hillM);
+      const a = -.35 + k * .2 + rr(-.05, .05), d = rr(2400, 3200), hgt = MAPD.M.mountains ? rr(420, 900) : rr(90, 260), hill = new T.Mesh(new T.ConeGeometry(rr(500, 900), hgt, 9, 3), hillM);
       hill.position.set(Math.sin(a) * d * -1, WATER_Y + hgt / 2 - 20, -Math.cos(a) * d); hill.scale.z = .5; hill.rotation.y = a; scene.add(hill);
     }
   }
@@ -1265,7 +1271,23 @@ buildList = herlParts;
 photoFace('assets/faces/moomsi.jpg');
 GM.blackHair = gmat('#2a2522', .65); GM.trim = gmat('#111114', .7); GM.gold = gmat('#e6b93c', .25, 1);
 piece(SPH, GM.blackHair, headG, v3(0, .034, -.026), v3(.095, .086, .098));   // short crop
-{ const top = piece(new T.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), GM.blackHair, headG, v3(0, .048, -.01), v3(.092, .062, .094)); top.rotation.x = -.3; }   // hairline over the forehead
+// his captain's hat (white crown, black band and peak, gold cord, anchor badge), worn tipped back a little
+{ const hat = new T.Group(); hat.position.set(0, .012, -.006); hat.rotation.x = -.16; headG.add(hat);
+  GM.hatWhite = gmat('#f1efe8', .7); GM.hatBlack = gmat('#121318', .35);
+  piece(new T.CylinderGeometry(1, 1, 1, 36), GM.hatBlack, hat, v3(0, .072, 0), v3(.099, .034, .104));
+  piece(new T.CylinderGeometry(1.14, 1, 1, 36), GM.hatWhite, hat, v3(0, .112, -.004), v3(.1, .05, .106));
+  piece(SPH, GM.hatWhite, hat, v3(0, .137, -.006), v3(.113, .018, .12));
+  const peak = piece(new T.CylinderGeometry(1, 1, 1, 24, 1, false, -Math.PI / 2, Math.PI), GM.hatBlack, hat, v3(0, .06, .062), v3(.094, .007, .088)); peak.rotation.x = .3;
+  for (const y of [.079, .091]) { const cord = piece(new T.TorusGeometry(1, .065, 8, 40, Math.PI), GM.gold, hat, v3(0, y, 0), v3(.104, .108, .108)); cord.rotation.x = Math.PI / 2; }
+  const badgeTex = canvasTex(128, 112, (g) => {
+    g.fillStyle = '#151a33'; g.fillRect(34, 4, 60, 56);
+    g.strokeStyle = '#e2b53e'; g.fillStyle = '#e2b53e'; g.lineWidth = 5; g.lineCap = 'round';
+    g.beginPath(); g.arc(64, 15, 5, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.moveTo(64, 20); g.lineTo(64, 52); g.moveTo(52, 27); g.lineTo(76, 27); g.stroke();
+    g.beginPath(); g.arc(64, 36, 17, .35, Math.PI - .35); g.stroke();
+    g.font = '900 24px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.fillStyle = '#151a33'; g.fillText('CAPTAIN', 64, 84);
+  });
+  const badge = piece(new T.PlaneGeometry(.08, .07), new T.MeshStandardMaterial({ map: badgeTex, transparent: true, roughness: .7 }), hat, v3(0, .113, .121)); badge.rotation.x = -.27; badge.castShadow = false; }
 piece(new T.TorusGeometry(.07, .012, 8, 32), GM.trim, spine, v3(0, .525, .01)).rotation.x = 1.35;   // black collar trim
 { const ch = piece(new T.TorusGeometry(.082, .0045, 8, 40), GM.gold, spine, v3(0, .535, .045)); ch.rotation.x = 1.05; }
 { const numTex = canvasTex(128, 160, (g) => { g.font = '900 130px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 10; g.strokeStyle = '#111114'; g.strokeText('7', 64, 86); g.fillStyle = '#ffffff'; g.fillText('7', 64, 86); });
