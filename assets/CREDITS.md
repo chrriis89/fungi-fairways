@@ -20,5 +20,9 @@ Built with `tools/build_osm_hole.py`. "Pebble Beach" and "Journey at Pechanga" a
 
 Built with `tools/build_osm_hole.py`.
 
-| `faces/*.jpg` | Photos of the golfers, supplied by the game's owner with their friends' permission | Not for reuse |
-| `logos/atm.png` | Texas A&M logo, supplied by the game's owner | Registered trademark of Texas A&M University; used here for a personal fan character only |
+## Golfer photos and logo
+
+| File | Source | Notes |
+|------|--------|-------|
+| `faces/*.jpg` | Photos of the golfers, supplied by the game's owner | Not for reuse |
+| `logos/atm.png` | Texas A&M logo, supplied by the game's owner | Registered trademark of Texas A&M University; used for a personal fan character only |
