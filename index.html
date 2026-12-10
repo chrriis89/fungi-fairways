@@ -282,7 +282,27 @@ const HOLES = [
   // Tuhaye at Talisker Club, Utah (mountain course): assets/courses/tuhaye/holeN.json
   ...TUHAYE_PARS.map((par, i) => ({ par, ref: i + 1, seed: 3300 + i, fwHalf: 12, fromMap: true, inland: true, mountains: true })),
 ];
+// Some mapped holes have no fairway drawn (e.g. Journey 7); give those one along the hole line so the landing area isn't all rough
+function synthFairway(M) {
+  const par = M.par || 4, pl = catmull(M.line, 14);
+  const cum = [0]; for (let i = 1; i < pl.length; i++) cum.push(cum[i - 1] + Math.hypot(pl[i][0] - pl[i - 1][0], pl[i][1] - pl[i - 1][1]));
+  const len = cum[cum.length - 1]; if (par < 4 || len < 200) return M;
+  const at = d => { let i = 1; while (i < pl.length - 1 && cum[i] < d) i++; const t = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1);
+    const a = pl[i - 1], b = pl[i], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+    return { x: a[0] + dx * t, z: a[1] + dz * t, nx: -dz / l, nz: dx / l }; };
+  const s0 = Math.min(170, len * .35), s1 = len - 16;
+  let inside = 0, n = 0;
+  for (let d = s0; d <= s1; d += 8, n++) { const p = at(d); if (M.polys.fairway.some(q => pip(q, p.x, p.z))) inside++; }
+  if (!n || inside / n >= .4) return M;
+  const L = [], R = [];
+  for (let d = s0; d <= s1; d += 6) {
+    const p = at(d), u = Math.min(1, (d - s0) / 25, (s1 - d) / 20), w = 15 * (.55 + .45 * Math.sqrt(Math.max(0, u)));   // rounded ends
+    L.push([p.x + p.nx * w, p.z + p.nz * w]); R.push([p.x - p.nx * w, p.z - p.nz * w]);
+  }
+  return { ...M, polys: { ...M.polys, fairway: [...M.polys.fairway, L.concat(R.reverse())] } };
+}
 function mapHole(h, M) {   // turn a map file into the fields the engine expects
+  M = synthFairway(M);
   const gp = M.polys.green.find(poly => pip(poly, M.greenPin[0], M.greenPin[1])) || M.polys.green[0];
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of gp) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
   const len = M.line.reduce((a, p, i) => i ? a + Math.hypot(p[0] - M.line[i - 1][0], p[1] - M.line[i - 1][1]) : 0, 0);
@@ -410,10 +430,29 @@ function canvasTex(w, h, draw, srgb = true, repeat = false) {
 // ================= terrain heights =================
 const base = (x, z) => 2.4 * Math.sin(x * 0.041 + 1.3) * Math.cos(z * 0.027) + 1.6 * Math.sin(z * 0.019 + 0.7) + 0.7 * Math.sin((x + z) * 0.063) + z * 0.011;
 const TEE_H = base(0, 0) + HOLE.teeLift, GREEN_H = base(GREEN.x, GREEN.z) + 0.9, WATER_Y = MAPD ? (MAPD.M.city || MAPD.M.inland ? Math.min(...MAPD.M.elev.cy) / 100 - 3 : .25) : base(POND.x, POND.z) - 0.5, EDGE_Y = MAPD ? -3 : 7;
+// map greens follow the real ground's tilt, but the terrain data is far too coarse for green shaping,
+// so fit a plane over the green and limit its slope to 3% (real greens are about 1-3%)
+const GREEN_PLANE = (() => {
+  if (!MAPD) return null;
+  let n = 0, sx = 0, sz = 0, sh = 0, sxx = 0, szz = 0, sxz = 0, sxh = 0, szh = 0;
+  for (let x = GREEN.x - GREEN.rx; x <= GREEN.x + GREEN.rx; x += 1.5) for (let z = GREEN.z - GREEN.rz; z <= GREEN.z + GREEN.rz; z += 1.5) {
+    if (!pip(HOLE.greenPoly, x, z)) continue;
+    const dx = x - GREEN.x, dz = z - GREEN.z, h = MAPD.elev(x, z);
+    n++; sx += dx; sz += dz; sh += h; sxx += dx * dx; szz += dz * dz; sxz += dx * dz; sxh += dx * h; szh += dz * h;
+  }
+  if (n < 4) return { h: MAPD.elev(GREEN.x, GREEN.z), bx: 0, bz: 0 };
+  const mx = sx / n, mz = sz / n, mh = sh / n, cxx = sxx / n - mx * mx, czz = szz / n - mz * mz, cxz = sxz / n - mx * mz, cxh = sxh / n - mx * mh, czh = szh / n - mz * mh;
+  const det = cxx * czz - cxz * cxz || 1e-6;
+  let bx = (cxh * czz - czh * cxz) / det, bz = (czh * cxx - cxh * cxz) / det;
+  const sl = Math.hypot(bx, bz), MAX = .03; if (sl > MAX) { bx *= MAX / sl; bz *= MAX / sl; }
+  return { h: mh - bx * mx - bz * mz, bx, bz };
+})();
 function rawH(x, z) {
   if (MAPD) {   // real terrain, a flat tee stance, shallow bunkers, and land that slopes into the sea at the edge of the map
     let h = MAPD.elev(x, z);
     h += (MAPD.teeH - h) * (1 - sstep(3.5, 8, Math.hypot(x - TEE.x, z - TEE.z)));
+    const kg = 1 - sstep(1.12, 1.7, eN(GREEN, x, z));   // the green: a built-up surface with a gentle, playable tilt
+    if (kg > 0) h += (GREEN_PLANE.h + GREEN_PLANE.bx * (x - GREEN.x) + GREEN_PLANE.bz * (z - GREEN.z) - h) * kg;
     let sand = 0; for (const [a, b] of [[0, 0], [.9, 0], [-.9, 0], [0, .9], [0, -.9]]) if (MAPD.inAny(MAPD.P.bunker, x + a, z + b)) sand += .2;
     return h - .55 * sand;
   }
@@ -2547,7 +2586,7 @@ let picking = false;
 reset();
 if (picking) ui.hint.style.opacity = 0;
 camPos.set(ball.x, ball.y + 3, ball.z + 6);
-window.__game = { get state() { return state; }, get meter() { return meter; }, get ball() { return ball; }, get strokes() { return strokes; }, get club() { return CLUBS[clubI].name; }, tap: swingTap, cam: camera, headG, ballMesh, swing, meterHist, hb, fly,
+window.__game = { get state() { return state; }, get meter() { return meter; }, get ball() { return ball; }, get strokes() { return strokes; }, get club() { return CLUBS[clubI].name; }, tap: swingTap, cam: camera, headG, H, surfAt, fw: FW, ballMesh, swing, meterHist, hb, fly,
   testRoll(fx, fz, sp) { shotStart = { x: ball.x - fx * 80, z: ball.z - fz * 80 }; hb.eligible = true; hb.checkT = 0; Object.assign(ball, { vx: fx * sp, vy: 0, vz: fz * sp, mode: 'roll', carry: 80, firstBounce: false }); rollTime = 0; state = 'flight'; }, get flyover() { return flyover; }, get quality() { return qLevel; }, set quality(l) { applyQuality(l); },
   putt(p) { if (state === 'address' && isPutter()) hitShot(p, 0, null); },
   place(x, z) { Object.assign(ball, { x, z, teed: false }); prepareAddress(); }, cup: CUP, pond: POND, items, boost, setBoost, green: GREEN, set timeScale(v) { timeScale = v; },
