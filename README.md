@@ -37,7 +37,7 @@ To build another real hole: download OpenStreetMap data for the area and Terrari
 - **Hole 1** (par 4, ~400 yd dogleg right)
 - **Hole 2** (par 3, ~175 yd from an elevated tee, all carry over the crab's pond to a bunkered green)
 
-Before each round, pick a golfer (Thomas, Anna, The Great Heirloomsi, Fun Guy the mushroom, or make your own: gender, cap or no hat, skin, hair, shirt, pants and shoes), then a course. The pin moves to a new spot on the green every time you play a hole. The end-of-hole card shows your running total.
+Before each round, pick a golfer (Thomas, Anna, The Great Moomsi, TeeHubz, Fun Guy the mushroom, or make your own: gender, cap or no hat, skin, hair, shirt, pants and shoes), then a course. The pin moves to a new spot on the green every time you play a hole. The end-of-hole card shows your running total.
 
 ### Hole 1 details
 - Giant mushrooms: fly over them, or bounce off their stems and caps
