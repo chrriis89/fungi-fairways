@@ -354,7 +354,9 @@ function mapSurf(x, z) {
     for (let a = 0; a < 8; a++) if (MAPD.inAny(MAPD.P.green, gx + Math.cos(a * .785) * 1.8, gz + Math.sin(a * .785) * 1.8)) return 'fringe';
   }
   if (MAPD.inAny(MAPD.P.tee, x, z)) return 'tee';
+  if (MAPD.P.trees && MAPD.inAny(MAPD.P.trees, x, z)) return 'deep';   // traced tree clusters, e.g. an island in a fairway
   if (MAPD.inAny(MAPD.P.fairway, x, z)) return 'fairway';
+  if (MAPD.M.roughPolys) return MAPD.inAny(MAPD.P.rough, x, z) ? 'rough' : 'deep';   // traced holes: rough where it's drawn, woods elsewhere
   return fwDist(x, z) < 45 ? 'rough' : 'deep';
 }
 
@@ -614,7 +616,8 @@ const shrooms = [];
 function polyPath(g, p) { g.beginPath(); p.forEach(([x, z], i) => i ? g.lineTo(x, z) : g.moveTo(x, z)); g.closePath(); }
 function paintMapGround(cv, g) {
   const W = EXT.x1 - EXT.x0, D = EXT.z1 - EXT.z0, P = MAPD.P, O = MAPD.M.ocean;
-  g.fillStyle = SURF.rough.col; g.fillRect(EXT.x0, EXT.z0, W, D);
+  g.fillStyle = MAPD.M.roughPolys ? '#2c4419' : SURF.rough.col; g.fillRect(EXT.x0, EXT.z0, W, D);   // traced holes: dark woods floor
+  if (MAPD.M.roughPolys) for (const q of P.rough) { g.fillStyle = SURF.rough.col; polyPath(g, q.p); g.fill(); }
   blotch(g, 900, ['rgba(30,50,20,.3)', 'rgba(110,130,60,.22)', 'rgba(80,90,40,.28)'], EXT.x0, EXT.z0, EXT.x1, EXT.z1, 2, 10);
   g.fillStyle = '#4a4636';   // sea floor and rocks below the waterline
   for (let j = 0; j < O.h; j++) for (let i = 0; i < O.w; i++) if (MAPD.ocean(EXT.x0 + i, EXT.z0 + j)) g.fillRect(EXT.x0 + i - .5, EXT.z0 + j - .5, 1.05, 1.05);
@@ -627,6 +630,7 @@ function paintMapGround(cv, g) {
   const stripes = (q, w, a) => { g.save(); polyPath(g, q.p); g.clip(); for (let z = q.z0 - 20; z < q.z1 + 20; z += w * 2) { g.fillStyle = `rgba(235,255,200,${a})`; g.fillRect(q.x0 - 20, z, q.x1 - q.x0 + 40, w); } g.restore(); };
   for (const q of P.fairway) { if (MAPD.M.city) { g.fillStyle = '#8a8270'; polyPath(g, q.p); g.lineWidth = 3.4; g.strokeStyle = '#a49c88'; g.stroke(); } }   // kerbs and sidewalks around the street fairway
   for (const q of P.fairway) { g.fillStyle = '#527f31'; polyPath(g, q.p); g.lineWidth = 1.2; g.strokeStyle = '#527f31'; g.stroke(); g.fillStyle = SURF.fairway.col; g.fill(); stripes(q, 7, .085); }
+  for (const q of P.trees || []) { g.fillStyle = '#2c4419'; polyPath(g, q.p); g.lineWidth = 1.5; g.strokeStyle = SURF.rough.col; g.stroke(); g.fill(); }
   for (const q of P.fringe) { g.fillStyle = SURF.fringe.col; polyPath(g, q.p); g.fill(); }
   for (const q of P.green) { polyPath(g, q.p); g.lineWidth = 3.6; g.strokeStyle = SURF.fringe.col; g.stroke(); }
   for (const q of P.green) { g.fillStyle = SURF.green.col; polyPath(g, q.p); g.fill(); stripes(q, 2, .06); }
