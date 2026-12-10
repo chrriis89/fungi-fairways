@@ -1228,7 +1228,15 @@ piece(UNIT, GM.skin, spine, v3(0, .54, .02), v3(.048, .12, .048));
 piece(SPH, GM.shirt, spine, v3(0, .53, .0), v3(.11, .05, .09));
 headG.position.set(0, .73, .05); headG.rotation.x = .45; spine.add(headG);
 piece(SPH, GM.skin, headG, v3(0, 0, 0), v3(.092, .11, .1));
-const faceParts = [];   // drawn faces; TeeHubz wears his photo face instead
+const faceParts = [];   // drawn faces; golfers with a photo face hide these
+// a photo face wraps the front of the head; the image's edges are already blended to that golfer's skin tone
+// layout: 384x480, eyes 38.5% down and 156 px apart, mouth around 70% down
+function photoFace(url) {
+  const g = new T.SphereGeometry(1, 40, 30, Math.PI / 2 - 1.25, 2.5, .3, 2.45), pa = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < pa.count; i++) uv.setXY(i, .5 + pa.getX(i) * .55, .557 + pa.getY(i) * .526);
+  const tex = new T.TextureLoader().load(url); tex.encoding = T.sRGBEncoding; tex.anisotropy = 4;
+  return piece(g, new T.MeshStandardMaterial({ map: tex, roughness: .62 }), headG, v3(0, 0, 0), v3(.0932, .1112, .1012));
+}
 buildList = faceParts;
 piece(SPH, GM.skin, headG, v3(0, -.01, .088), v3(.02, .03, .022));
 // faces for the human golfers: eyes, brows, ears and a mouth
@@ -1247,9 +1255,10 @@ piece(new T.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), GM.cap, h
 piece(new T.CylinderGeometry(1, 1, 1, 20, 1, false, -Math.PI / 2, Math.PI), GM.cap, headG, v3(0, .035, .06), v3(.095, .008, .09));
 // The Great Moomsi: black hair, thin gold chain, basketball jersey with a number (arms bare), black joggers
 buildList = herlParts;
-GM.blackHair = gmat('#17120f', .6); GM.stubble = gmat('#8d8379', .9); GM.trim = gmat('#111114', .7); GM.gold = gmat('#e6b93c', .25, 1);
-piece(SPH, GM.blackHair, headG, v3(0, .034, -.026), v3(.095, .086, .098));   // short crop, set back from the forehead
-piece(SPH, GM.stubble, headG, v3(0, -.042, .01), v3(.089, .074, .094));     // grey stubble along the jaw
+photoFace('assets/faces/moomsi.jpg');
+GM.blackHair = gmat('#2a2522', .65); GM.trim = gmat('#111114', .7); GM.gold = gmat('#e6b93c', .25, 1);
+piece(SPH, GM.blackHair, headG, v3(0, .034, -.026), v3(.095, .086, .098));   // short crop
+{ const top = piece(new T.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), GM.blackHair, headG, v3(0, .048, -.01), v3(.092, .062, .094)); top.rotation.x = -.3; }   // hairline over the forehead
 piece(new T.TorusGeometry(.07, .012, 8, 32), GM.trim, spine, v3(0, .525, .01)).rotation.x = 1.35;   // black collar trim
 { const ch = piece(new T.TorusGeometry(.082, .0045, 8, 40), GM.gold, spine, v3(0, .535, .045)); ch.rotation.x = 1.05; }
 { const numTex = canvasTex(128, 160, (g) => { g.font = '900 130px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 10; g.strokeStyle = '#111114'; g.strokeText('7', 64, 86); g.fillStyle = '#ffffff'; g.fillText('7', 64, 86); });
@@ -1267,12 +1276,7 @@ for (const sx of [-1, 1]) piece(SPH, GM.hair, headG, v3(sx * .08, -.005, -.025),
 const LOGO_AR = 145 / 175;   // the logo image's height / width
 // TeeHubz: his photo face, short dark fade with a lifted front, white shirt with a maroon ATM-style logo, an Aggie ring
 buildList = teeParts;
-{ // the photo wraps the front of the head; its edges are already blended to his skin tone
-  const g = new T.SphereGeometry(1, 40, 30, Math.PI / 2 - 1.25, 2.5, .3, 2.45), pa = g.attributes.position, uv = g.attributes.uv;
-  for (let i = 0; i < pa.count; i++) uv.setXY(i, .5 + pa.getX(i) * .55, .557 + pa.getY(i) * .526);
-  const tex = new T.TextureLoader().load('assets/faces/teehubz.jpg'); tex.encoding = T.sRGBEncoding; tex.anisotropy = 4;
-  piece(g, new T.MeshStandardMaterial({ map: tex, roughness: .62 }), headG, v3(0, 0, 0), v3(.0932, .1112, .1012));
-}
+photoFace('assets/faces/teehubz.jpg');
 GM.teeHair = gmat('#1e1714', .6); GM.teeFade = gmat('#3a2c25', .85); GM.ringGold = gmat('#d9a93a', .22, 1); GM.ringStone = gmat('#6a0d16', .15, .2);
 piece(SPH, GM.teeFade, headG, v3(0, .006, -.024), v3(.095, .09, .1));   // faded back and sides
 { const top = piece(new T.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), GM.teeHair, headG, v3(0, .044, -.01), v3(.092, .066, .094)); top.rotation.x = -.3; }
@@ -1324,7 +1328,7 @@ const CHARS = {
   m: { name: 'Thomas', pal: { skin: '#b98466', shirt: '#e8e4dc', sleeve: '#dcd7cc', pants: '#262b38', cap: '#1f2b45' }, shoulder: .18 },
   f: { name: 'Anna', pal: { skin: '#d9a585', shirt: '#e9a3b8', sleeve: '#e094ab', pants: '#f4f2ee', cap: '#e9a3b8' }, shoulder: .165 },
   t: { name: 'TeeHubz', pal: { skin: '#b58675', shirt: '#f4f2ee', sleeve: '#f4f2ee', pants: '#500000', cap: '#0f0d0c', shoe: '#f2f1ed' }, shoulder: .18 },
-  h: { name: 'The Great Moomsi', pal: { skin: '#c9946c', shirt: '#cf1f2b', sleeve: '#c9946c', pants: '#121214', cap: '#121214' }, shoulder: .185 },
+  h: { name: 'The Great Moomsi', pal: { skin: '#a16d5f', shirt: '#cf1f2b', sleeve: '#a16d5f', pants: '#121214', cap: '#121214' }, shoulder: .185 },
   c: { name: 'Your golfer', pal: {}, shoulder: .175 },
   s: { name: 'Fun Guy', pal: { skin: '#efe6d3', sleeve: '#efe6d3' }, shoulder: .17 },
 };
@@ -1352,7 +1356,7 @@ function setCharacter(id) {
   femaleCrown.forEach(m => { m.visible = female && !capOn; });   // made-your-own golfers show their hair
   herlParts.forEach(m => { m.visible = charId === 'h'; });
   teeParts.forEach(m => { m.visible = charId === 't'; });
-  faceParts.forEach(m => { m.visible = charId !== 's' && charId !== 't'; });
+  faceParts.forEach(m => { m.visible = !'sth'.includes(charId); });
   mushParts.forEach(m => { m.visible = charId === 's'; });
   SHOULDER_X = charId === 'c' && custom.g === 'f' ? .165 : C.shoulder;
   try { localStorage.setItem('ff-char', charId); } catch (_) {}
