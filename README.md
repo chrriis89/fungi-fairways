@@ -27,6 +27,7 @@ In Safari, Share → **Add to Home Screen** for a full-screen, app-like feel.
 Choose a course in the picker before each round:
 - **Mushroom Forest:** two original holes.
 - **Pebble Beach (18 holes, par 72):** every hole built from real map outlines (OpenStreetMap) and real elevation data, with the Pacific all around. Unofficial fan recreation; see `assets/CREDITS.md`.
+- **Journey at Pechanga (18 holes, par 72):** the Temecula hills course, built the same way from OpenStreetMap and elevation data. Unofficial fan recreation.
 
 
 To build another real hole: download OpenStreetMap data for the area and Terrarium elevation tiles, then run `tools/build_osm_hole.py` (usage in the file).

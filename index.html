@@ -116,6 +116,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 #pick .opts svg{width:40px;height:48px}
 #pick h3{margin:2px 0 0;font-size:16px;text-align:left}
 #pick .courses{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}
+#pick .courses button:last-child:nth-child(odd){grid-column:1/-1}
 #pick .golfers button{font-size:12.5px;line-height:1.1;padding:5px 2px;min-height:0;flex-direction:row;gap:4px;justify-content:flex-start;text-align:left}
 #pick .golfers svg{width:26px;height:32px;flex:none}
 #custom{text-align:left;margin:-6px 0 10px;display:flex;flex-direction:column;gap:5px}
@@ -194,6 +195,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
   <div class="opts courses">
     <button type="button" data-k="forest">Mushroom Forest<small>2 holes</small></button>
     <button type="button" data-k="pebble">Pebble Beach<small>18 holes · par 72</small></button>
+    <button type="button" data-k="journey">Journey at Pechanga<small>18 holes · par 72</small></button>
   </div>
   <div class="row2"><label for="startHole">Start at hole</label><select id="startHole"></select><button type="button" id="resume" hidden></button></div>
   <p class="credit" id="mapCredit" hidden>Course map © OpenStreetMap contributors</p>
@@ -208,9 +210,12 @@ const $ = id => document.getElementById(id);
 const COURSES = {
   forest: { name: 'Mushroom Forest', holes: [0, 1] },
   pebble: { name: 'Pebble Beach', holes: Array.from({ length: 18 }, (_, i) => 2 + i) },
+  journey: { name: 'Journey at Pechanga', holes: Array.from({ length: 18 }, (_, i) => 20 + i) },
 };
 const PEBBLE_PARS = [4, 5, 4, 4, 3, 5, 3, 4, 4, 4, 4, 3, 4, 5, 4, 4, 3, 5];
+const JOURNEY_PARS = [5, 4, 3, 4, 4, 4, 4, 3, 5, 4, 5, 4, 4, 4, 3, 5, 3, 4];
 const MAP_FILES = {}; PEBBLE_PARS.forEach((_, i) => { MAP_FILES[2 + i] = `assets/courses/pebble/hole${i + 1}.json`; });
+JOURNEY_PARS.forEach((_, i) => { MAP_FILES[20 + i] = `assets/courses/journey/hole${i + 1}.json`; });
 // #hole-N[-sSCORES][-cCHARACTER][-kCOURSE][-p]
 //   SCORES: strokes on the course's earlier holes, dot separated, _ for a hole not played; -p: show the picker
 const HASHP = (() => {
@@ -268,13 +273,15 @@ const HOLES = [
     powerUps: [[134, -6], [144, 7]] },
   // Pebble Beach 1-18: geometry, terrain and trees come from assets/courses/pebble/holeN.json (built from OpenStreetMap)
   ...PEBBLE_PARS.map((par, i) => ({ par, ref: i + 1, seed: 1900 + i, fwHalf: 10, fromMap: true })),
+  // Journey at Pechanga 1-18 (Temecula hills, inland): assets/courses/journey/holeN.json
+  ...JOURNEY_PARS.map((par, i) => ({ par, ref: i + 1, seed: 2700 + i, fwHalf: 12, fromMap: true, inland: true })),
 ];
 function mapHole(h, M) {   // turn a map file into the fields the engine expects
   const gp = M.polys.green.find(poly => pip(poly, M.greenPin[0], M.greenPin[1])) || M.polys.green[0];
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of gp) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
   const len = M.line.reduce((a, p, i) => i ? a + Math.hypot(p[0] - M.line[i - 1][0], p[1] - M.line[i - 1][1]) : 0, 0);
   const area = (M.box.x1 - M.box.x0) * (M.box.z1 - M.box.z0);
-  return { ...h, par: M.par || h.par, map: M, greenPoly: gp, bound: { ...M.box }, ext: { ...M.box }, cup: M.greenPin, green: [(x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2],
+  return { ...h, par: M.par || h.par, map: h.inland ? { ...M, inland: true } : M, greenPoly: gp, bound: { ...M.box }, ext: { ...M.box }, cup: M.greenPin, green: [(x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2],
     pond: [1e5, 1e5, 1, 1], bunkers: [], fw: M.line, shrooms: [], tilt: [0, 0], teeLift: 0, teeBlend: 1.7, nShrooms: Math.round(20 + area / 3000),
     powerUps: (M.par || h.par) >= 4 ? (M.city ? [[len * .5, -3], [len * .68, 3]] : [[len * .55, -7], [len * .7, 8]]) : [], yards: parseInt((M.dist && M.dist.blue) || len) };
 }
@@ -396,7 +403,7 @@ function canvasTex(w, h, draw, srgb = true, repeat = false) {
 
 // ================= terrain heights =================
 const base = (x, z) => 2.4 * Math.sin(x * 0.041 + 1.3) * Math.cos(z * 0.027) + 1.6 * Math.sin(z * 0.019 + 0.7) + 0.7 * Math.sin((x + z) * 0.063) + z * 0.011;
-const TEE_H = base(0, 0) + HOLE.teeLift, GREEN_H = base(GREEN.x, GREEN.z) + 0.9, WATER_Y = MAPD ? (MAPD.M.city ? Math.min(...MAPD.M.elev.cy) / 100 - 3 : .25) : base(POND.x, POND.z) - 0.5, EDGE_Y = MAPD ? -3 : 7;
+const TEE_H = base(0, 0) + HOLE.teeLift, GREEN_H = base(GREEN.x, GREEN.z) + 0.9, WATER_Y = MAPD ? (MAPD.M.city || MAPD.M.inland ? Math.min(...MAPD.M.elev.cy) / 100 - 3 : .25) : base(POND.x, POND.z) - 0.5, EDGE_Y = MAPD ? -3 : 7;
 function rawH(x, z) {
   if (MAPD) {   // real terrain, a flat tee stance, shallow bunkers, and land that slopes into the sea at the edge of the map
     let h = MAPD.elev(x, z);
@@ -764,7 +771,7 @@ terrainMat.onBeforeCompile = sh => {
     skirt.receiveShadow = true; scene.add(skirt);
   }
   if (MAPD) {   // the Pacific out to the horizon, and the far shore of the bay
-    const inland = MAPD.M.city;
+    const inland = MAPD.M.city || MAPD.M.inland;
     const sea = new T.Mesh(new T.CircleGeometry(6000, 96).rotateX(-Math.PI / 2), inland ? new T.MeshStandardMaterial({ color: lin('#6f6a44'), roughness: 1, envMapIntensity: .4 }) : new T.MeshStandardMaterial({ color: lin('#1d4656'), roughness: .12, metalness: .2, envMapIntensity: 1.2 }));
     sea.position.y = inland ? WATER_Y + 2.4 : WATER_Y; sea.receiveShadow = true; scene.add(sea);
     const hillM = new T.MeshStandardMaterial({ color: lin('#3c4a2c'), roughness: 1, flatShading: true });

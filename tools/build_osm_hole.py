@@ -2,7 +2,11 @@
 """Build playable holes for Fungi Fairways from OpenStreetMap golf data and terrain tiles.
 
 Usage:
-  build_osm_hole.py MAP.osm TILE_DIR OUT_DIR REF [REF ...]
+  build_osm_hole.py [--course NAME] [--pars P1,P2,..] [--yards Y1,Y2,..] MAP.osm TILE_DIR OUT_DIR REF [REF ...]
+
+--course  only use hole lines inside the leisure=golf_course area with this name (for maps that
+          hold several courses); without it a hole line needs dist:blue to be picked
+--pars, --yards  scorecard values for holes 1..18 when the map lines don't carry par / dist tags
 
 MAP.osm   OpenStreetMap XML covering the course (api.openstreetmap.org/api/0.6/map?bbox=...)
 TILE_DIR  cache for Terrarium elevation tiles (zoom 15); missing tiles are downloaded from
@@ -15,7 +19,11 @@ start of the hole line (the tee) at the origin and the end of the line (the gree
 import sys, math, json, os, base64, subprocess, xml.etree.ElementTree as ET
 from PIL import Image, ImageDraw
 
-osm, tiledir, outdir, refs = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
+args = sys.argv[1:]; opts = {}
+while args and args[0].startswith('--'): opts[args[0][2:]] = args[1]; args = args[2:]
+osm, tiledir, outdir, refs = args[0], args[1], args[2], args[3:]
+PARS = [int(v) for v in opts['pars'].split(',')] if 'pars' in opts else None
+YARDS = opts['yards'].split(',') if 'yards' in opts else None
 Z = 15
 os.makedirs(tiledir, exist_ok=True); os.makedirs(outdir, exist_ok=True)
 
@@ -91,8 +99,22 @@ def pip(poly, x, z):
         if (zi > z) != (zj > z) and x < (xj - xi) * (z - zi) / (zj - zi) + xi: inside = not inside
     return inside
 
+course_rings = []   # outline of the named course, as (lat, lon) rings
+if 'course' in opts:
+    for rel in root.iter('relation'):
+        t = {k.get('k'): k.get('v') for k in rel.iter('tag')}
+        if t.get('leisure') == 'golf_course' and t.get('name') == opts['course']:
+            outers = [m.get('ref') for m in rel.iter('member') if m.get('type') == 'way' and m.get('role') in ('outer', '')]
+            course_rings += [[nodes[i] for i in r] for r in join_rings([ways[w][1] for w in outers if w in ways])]
+    for t, nds in ways.values():
+        if t.get('leisure') == 'golf_course' and t.get('name') == opts['course']: course_rings.append([nodes[i] for i in nds])
+    if not course_rings: raise SystemExit(f"no golf course named {opts['course']}")
+def in_course(nds):
+    lat, lon = nodes[nds[len(nds) // 2]]
+    return any(pip(r, lat, lon) for r in course_rings)
+
 def build(ref):
-    hole = [(t, nds) for t, nds in ways.values() if t.get('golf') == 'hole' and t.get('ref') == ref and 'dist:blue' in t]
+    hole = [(t, nds) for t, nds in ways.values() if t.get('golf') == 'hole' and t.get('ref') == ref and (in_course(nds) if course_rings else 'dist:blue' in t)]
     if not hole: raise SystemExit(f'no golf=hole line with ref {ref}')
     htags, hnds = hole[0]
     T0, G0 = nodes[hnds[0]], nodes[hnds[-1]]
@@ -170,8 +192,10 @@ def build(ref):
         for _ in range(60):
             x, z = rnd.uniform(min(xs), max(xs)), rnd.uniform(min(zs), max(zs))
             if pip(pts, x, z) and near((x, z), 0): spots.append((round(x, 1), round(z, 1)))
-    par = int(htags.get('par', 4))
-    data = {'ref': int(ref), 'par': par, 'dist': {k[5:]: v for k, v in htags.items() if k.startswith('dist:')},
+    par = PARS[int(ref) - 1] if PARS else int(htags.get('par', 4))
+    dist = {k[5:]: v for k, v in htags.items() if k.startswith('dist:')}
+    if YARDS: dist = {'blue': YARDS[int(ref) - 1]}   # the engine shows dist.blue as the hole's length
+    data = {'ref': int(ref), 'par': par, 'dist': dist,
             'source': 'OpenStreetMap contributors (ODbL); terrain: AWS Terrain Tiles (USGS 3DEP and others)',
             'origin': list(T0), 'forward': F, 'box': B, 'tee': line[0], 'greenPin': line[-1], 'line': line,
             'elev': {'x0': B['x0'], 'z0': B['z0'], 'step': STEP, 'nx': nx, 'nz': nz, 'cy': grid},

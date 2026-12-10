@@ -13,9 +13,12 @@ All files in this folder come from [Poly Haven](https://polyhaven.com) and are r
 
 | File | Source | Licence |
 |---|---|---|
-| `courses/pebble7.json` | Hole outlines, tees, bunkers and coastline from [OpenStreetMap](https://www.openstreetmap.org/copyright) | © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/) |
-| `courses/pebble7.json` (elevation) | [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Terrarium, zoom 15), from USGS 3DEP and other public sources | See the dataset's attribution list |
+| `courses/pebble/*.json`, `courses/journey/*.json` | Hole outlines, tees, bunkers, water and coastline from [OpenStreetMap](https://www.openstreetmap.org/copyright) | © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/) |
+| `courses/pebble/*.json`, `courses/journey/*.json` (elevation) | [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Terrarium, zoom 15), from USGS 3DEP and other public sources | See the dataset's attribution list |
 
-Built with `tools/build_osm_hole.py`. "Pebble Beach" is a trademark of its owner; this is an unofficial fan recreation for personal use.
+Built with `tools/build_osm_hole.py`. "Pebble Beach" and "Journey at Pechanga" are trademarks of their owners; these are unofficial fan recreations for personal use.
 
 Built with `tools/build_osm_hole.py`.
+
+| `faces/*.jpg` | Photos of the golfers, supplied by the game's owner with their friends' permission | Not for reuse |
+| `logos/atm.png` | Texas A&M logo, supplied by the game's owner | Registered trademark of Texas A&M University; used here for a personal fan character only |
