@@ -1228,6 +1228,8 @@ piece(UNIT, GM.skin, spine, v3(0, .54, .02), v3(.048, .12, .048));
 piece(SPH, GM.shirt, spine, v3(0, .53, .0), v3(.11, .05, .09));
 headG.position.set(0, .73, .05); headG.rotation.x = .45; spine.add(headG);
 piece(SPH, GM.skin, headG, v3(0, 0, 0), v3(.092, .11, .1));
+const faceParts = [];   // drawn faces; TeeHubz wears his photo face instead
+buildList = faceParts;
 piece(SPH, GM.skin, headG, v3(0, -.01, .088), v3(.02, .03, .022));
 // faces for the human golfers: eyes, brows, ears and a mouth
 GM.eyeW = gmat('#f4f1ea', .3); GM.eyeD = gmat('#1a1410', .3); GM.brow = gmat('#2a1d14', .8); GM.lip = gmat('#8a4a42', .6);
@@ -1235,7 +1237,7 @@ for (const sx of [-1, 1]) {
   piece(SPH, GM.eyeW, headG, v3(sx * .034, .012, .086), v3(.017, .011, .009));
   piece(SPH, GM.eyeD, headG, v3(sx * .034, .012, .093), v3(.008, .008, .004));
   piece(SPH, GM.brow, headG, v3(sx * .035, .033, .088), v3(.022, .006, .008)).rotation.z = -sx * .12;
-  piece(SPH, GM.skin, headG, v3(sx * .09, -.002, 0), v3(.014, .026, .018));
+  buildList = humanParts; piece(SPH, GM.skin, headG, v3(sx * .09, -.002, 0), v3(.014, .026, .018)); buildList = faceParts;
 }
 piece(SPH, GM.lip, headG, v3(0, -.052, .083), v3(.026, .007, .008));
 piece(SPH, GM.skin, headG, v3(0, -.085, .055), v3(.04, .03, .04));   // chin
@@ -1262,22 +1264,26 @@ buildList = custHairM;   // short hair for a made-your-own male golfer: crown wi
 piece(SPH, GM.hair, headG, v3(0, .006, -.024), v3(.096, .09, .1));
 { const top = piece(new T.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), GM.hair, headG, v3(0, .034, -.004), v3(.099, .07, .104)); top.rotation.x = -.3; }
 for (const sx of [-1, 1]) piece(SPH, GM.hair, headG, v3(sx * .08, -.005, -.025), v3(.022, .05, .055));
-// TeeHubz: short black hair, white shirt with a maroon ATM-style logo, an Aggie ring
+const LOGO_AR = 145 / 175;   // the logo image's height / width
+// TeeHubz: his photo face, short dark fade with a lifted front, white shirt with a maroon ATM-style logo, an Aggie ring
 buildList = teeParts;
-GM.teeHair = gmat('#0f0d0c', .6); GM.ringGold = gmat('#d9a93a', .22, 1); GM.ringStone = gmat('#6a0d16', .15, .2);
-piece(SPH, GM.teeHair, headG, v3(0, .006, -.024), v3(.096, .09, .1));
-{ const top = piece(new T.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), GM.teeHair, headG, v3(0, .036, -.004), v3(.099, .07, .104)); top.rotation.x = -.3; }
-for (const sx of [-1, 1]) piece(SPH, GM.teeHair, headG, v3(sx * .08, -.005, -.025), v3(.022, .05, .055));
-{ const logo = canvasTex(256, 192, (g) => {   // block letters: a big A with a small T and M tucked beside it, in Aggie maroon with a white outline
-    g.lineJoin = 'round'; g.font = '900 150px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineWidth = 12; g.strokeStyle = '#ffffff'; g.fillStyle = '#500000';
-    g.strokeText('A', 128, 100); g.fillText('A', 128, 100);
-    g.font = '900 64px Georgia, "Times New Roman", serif';
-    for (const [ch, x] of [['T', 42], ['M', 214]]) { g.strokeText(ch, x, 118); g.fillText(ch, x, 118); }
-  });
+{ // the photo wraps the front of the head; its edges are already blended to his skin tone
+  const g = new T.SphereGeometry(1, 40, 30, Math.PI / 2 - 1.25, 2.5, .3, 2.45), pa = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < pa.count; i++) uv.setXY(i, .5 + pa.getX(i) * .55, .557 + pa.getY(i) * .526);
+  const tex = new T.TextureLoader().load('assets/faces/teehubz.jpg'); tex.encoding = T.sRGBEncoding; tex.anisotropy = 4;
+  piece(g, new T.MeshStandardMaterial({ map: tex, roughness: .62 }), headG, v3(0, 0, 0), v3(.0932, .1112, .1012));
+}
+GM.teeHair = gmat('#1e1714', .6); GM.teeFade = gmat('#3a2c25', .85); GM.ringGold = gmat('#d9a93a', .22, 1); GM.ringStone = gmat('#6a0d16', .15, .2);
+piece(SPH, GM.teeFade, headG, v3(0, .006, -.024), v3(.095, .09, .1));   // faded back and sides
+{ const top = piece(new T.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), GM.teeHair, headG, v3(0, .044, -.01), v3(.092, .066, .094)); top.rotation.x = -.3; }
+for (const sx of [-1, 1]) piece(SPH, GM.teeFade, headG, v3(sx * .074, .005, -.04), v3(.022, .048, .05));   // faded sides, behind the ears
+// the swept-up front: a raised quiff brushed back over the crown
+for (const [x, y, z, sx, sy, sz, r] of [[0, .1, .05, .06, .026, .045, -.7], [0, .104, .005, .07, .025, .06, -.3]])
+  piece(SPH, GM.teeHair, headG, v3(x, y, z), v3(sx, sy, sz)).rotation.x = r;
+{ const logo = new T.TextureLoader().load('assets/logos/atm.png'); logo.encoding = T.sRGBEncoding; logo.anisotropy = 4;   // the Texas A&M logo TeeHubz supplied
   const lm = new T.MeshStandardMaterial({ map: logo, transparent: true, roughness: .85, side: T.DoubleSide });
-  const front = piece(new T.PlaneGeometry(.13, .1), lm, torso, v3(0, .37, .127)); front.castShadow = false;
-  const back = piece(new T.PlaneGeometry(.17, .13), lm, torso, v3(0, .35, -.127)); back.rotation.y = Math.PI; back.castShadow = false; }
+  const front = piece(new T.PlaneGeometry(.1, .1 * LOGO_AR), lm, torso, v3(0, .37, .127)); front.castShadow = false;
+  const back = piece(new T.PlaneGeometry(.15, .15 * LOGO_AR), lm, torso, v3(0, .35, -.127)); back.rotation.y = Math.PI; back.castShadow = false; }
 // the Aggie ring rides on the hands (placed in poseGolfer)
 const aggieRing = new T.Group(); golfer.add(aggieRing); teeParts.push(aggieRing);
 { const band = new T.Mesh(new T.TorusGeometry(.019, .006, 10, 28), GM.ringGold); band.castShadow = true; aggieRing.add(band);
@@ -1317,7 +1323,7 @@ const HEADS = { wood: piece(SPH, GM.wood, golfer, null, v3(.062, .03, .052)), ir
 const CHARS = {
   m: { name: 'Thomas', pal: { skin: '#b98466', shirt: '#e8e4dc', sleeve: '#dcd7cc', pants: '#262b38', cap: '#1f2b45' }, shoulder: .18 },
   f: { name: 'Anna', pal: { skin: '#d9a585', shirt: '#e9a3b8', sleeve: '#e094ab', pants: '#f4f2ee', cap: '#e9a3b8' }, shoulder: .165 },
-  t: { name: 'TeeHubz', pal: { skin: '#dcab84', shirt: '#f4f2ee', sleeve: '#f4f2ee', pants: '#500000', cap: '#0f0d0c', shoe: '#f2f1ed' }, shoulder: .18 },
+  t: { name: 'TeeHubz', pal: { skin: '#b58675', shirt: '#f4f2ee', sleeve: '#f4f2ee', pants: '#500000', cap: '#0f0d0c', shoe: '#f2f1ed' }, shoulder: .18 },
   h: { name: 'The Great Moomsi', pal: { skin: '#c9946c', shirt: '#cf1f2b', sleeve: '#c9946c', pants: '#121214', cap: '#121214' }, shoulder: .185 },
   c: { name: 'Your golfer', pal: {}, shoulder: .175 },
   s: { name: 'Fun Guy', pal: { skin: '#efe6d3', sleeve: '#efe6d3' }, shoulder: .17 },
@@ -1346,6 +1352,7 @@ function setCharacter(id) {
   femaleCrown.forEach(m => { m.visible = female && !capOn; });   // made-your-own golfers show their hair
   herlParts.forEach(m => { m.visible = charId === 'h'; });
   teeParts.forEach(m => { m.visible = charId === 't'; });
+  faceParts.forEach(m => { m.visible = charId !== 's' && charId !== 't'; });
   mushParts.forEach(m => { m.visible = charId === 's'; });
   SHOULDER_X = charId === 'c' && custom.g === 'f' ? .165 : C.shoulder;
   try { localStorage.setItem('ff-char', charId); } catch (_) {}
@@ -2446,7 +2453,7 @@ function frameBody(now) {
     }
     sporeGeo.attributes.position.needsUpdate = true; }
   updateMeter(dt);
-  updateCamera(dt);
+  if (!window.__lockCam) updateCamera(dt);   // tests can hold the camera still
   placeBall();
   updateCrab(dt);
   updateBoostFx(dt, now / 1000);
@@ -2507,7 +2514,7 @@ let picking = false;
 reset();
 if (picking) ui.hint.style.opacity = 0;
 camPos.set(ball.x, ball.y + 3, ball.z + 6);
-window.__game = { get state() { return state; }, get meter() { return meter; }, get ball() { return ball; }, get strokes() { return strokes; }, get club() { return CLUBS[clubI].name; }, tap: swingTap, cam: camera, ballMesh, swing, meterHist, hb, fly,
+window.__game = { get state() { return state; }, get meter() { return meter; }, get ball() { return ball; }, get strokes() { return strokes; }, get club() { return CLUBS[clubI].name; }, tap: swingTap, cam: camera, headG, ballMesh, swing, meterHist, hb, fly,
   testRoll(fx, fz, sp) { shotStart = { x: ball.x - fx * 80, z: ball.z - fz * 80 }; hb.eligible = true; hb.checkT = 0; Object.assign(ball, { vx: fx * sp, vy: 0, vz: fz * sp, mode: 'roll', carry: 80, firstBounce: false }); rollTime = 0; state = 'flight'; }, get flyover() { return flyover; }, get quality() { return qLevel; }, set quality(l) { applyQuality(l); },
   putt(p) { if (state === 'address' && isPutter()) hitShot(p, 0, null); },
   place(x, z) { Object.assign(ball, { x, z, teed: false }); prepareAddress(); }, cup: CUP, pond: POND, items, boost, setBoost, green: GREEN, set timeScale(v) { timeScale = v; },
