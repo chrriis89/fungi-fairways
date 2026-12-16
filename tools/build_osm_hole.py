@@ -6,6 +6,7 @@ Usage:
 
 --course  only use hole lines inside the leisure=golf_course area with this name (for maps that
           hold several courses); without it a hole line needs dist:blue to be picked
+--inland  no ocean: every mapped lake stays a water hazard, even near sea level (e.g. Portland)
 --pars, --yards  scorecard values for holes 1..18 when the map lines don't carry par / dist tags
 
 MAP.osm   OpenStreetMap XML covering the course (api.openstreetmap.org/api/0.6/map?bbox=...)
@@ -20,7 +21,9 @@ import sys, math, json, os, base64, subprocess, xml.etree.ElementTree as ET
 from PIL import Image, ImageDraw
 
 args = sys.argv[1:]; opts = {}
-while args and args[0].startswith('--'): opts[args[0][2:]] = args[1]; args = args[2:]
+while args and args[0].startswith('--'):
+    if args[0] == '--inland': opts['inland'] = True; args = args[1:]
+    else: opts[args[0][2:]] = args[1]; args = args[2:]
 osm, tiledir, outdir, refs = args[0], args[1], args[2], args[3:]
 PARS = [int(v) for v in opts['pars'].split(',')] if 'pars' in opts else None
 YARDS = opts['yards'].split(',') if 'yards' in opts else None
@@ -72,7 +75,7 @@ for wid, (t, nds) in ways.items():
     k = KIND.get(t.get('golf')) or ('water' if t.get('natural') == 'water' else None)
     if k: areas.append((k, nds))
 untagged_rings = [nds for wid, (t, nds) in ways.items() if not t and wid not in rel_members and len(nds) > 8 and nds[0] == nds[-1]]
-coast = [nds for t, nds in ways.values() if t.get('natural') == 'coastline']
+coast = [] if opts.get('inland') else [nds for t, nds in ways.values() if t.get('natural') == 'coastline']
 trees = [nodes[i] for i, t in ntags.items() if t.get('natural') == 'tree']
 woods = [nds for t, nds in ways.values() if t.get('natural') == 'wood' or t.get('landuse') == 'forest']
 
@@ -163,7 +166,7 @@ def build(ref):
     for pts in polys['water']:
         hs = [grid[j * nx + i] / 100 for j in range(0, nz, 3) for i in range(0, nx, 3) if pip(pts, B['x0'] + i * STEP, B['z0'] + j * STEP)]
         if not hs: continue   # entirely outside this hole's area
-        if sorted(hs)[len(hs) // 2] < 3: dr.polygon([(x - B['x0'], z - B['z0']) for x, z in pts], fill=128)
+        if not opts.get('inland') and sorted(hs)[len(hs) // 2] < 3: dr.polygon([(x - B['x0'], z - B['z0']) for x, z in pts], fill=128)
         else: keep.append(pts)
     polys['water'] = keep
     Bp = bar.load()

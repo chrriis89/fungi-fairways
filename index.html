@@ -197,6 +197,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
     <button type="button" data-k="pebble">Pebble Beach<small>18 holes · par 72</small></button>
     <button type="button" data-k="journey">Journey at Pechanga<small>18 holes · par 72</small></button>
     <button type="button" data-k="tuhaye">Tuhaye, Park City<small>18 holes · par 72</small></button>
+    <button type="button" data-k="heron">Heron Lakes Great Blue<small>18 holes · par 72</small></button>
   </div>
   <div class="row2"><label for="startHole">Start at hole</label><select id="startHole"></select><button type="button" id="resume" hidden></button></div>
   <p class="credit" id="mapCredit" hidden>Course map © OpenStreetMap contributors</p>
@@ -213,6 +214,7 @@ const COURSES = {
   pebble: { name: 'Pebble Beach', holes: Array.from({ length: 18 }, (_, i) => 2 + i) },
   journey: { name: 'Journey at Pechanga', holes: Array.from({ length: 18 }, (_, i) => 20 + i) },
   tuhaye: { name: 'Tuhaye', holes: Array.from({ length: 18 }, (_, i) => 38 + i) },
+  heron: { name: 'Heron Lakes Great Blue', holes: Array.from({ length: 18 }, (_, i) => 56 + i) },
 };
 const PEBBLE_PARS = [4, 5, 4, 4, 3, 5, 3, 4, 4, 4, 4, 3, 4, 5, 4, 4, 3, 5];
 const JOURNEY_PARS = [5, 4, 3, 4, 4, 4, 4, 3, 5, 4, 5, 4, 4, 4, 3, 5, 3, 4];
@@ -220,6 +222,8 @@ const MAP_FILES = {}; PEBBLE_PARS.forEach((_, i) => { MAP_FILES[2 + i] = `assets
 JOURNEY_PARS.forEach((_, i) => { MAP_FILES[20 + i] = `assets/courses/journey/hole${i + 1}.json`; });
 const TUHAYE_PARS = [4, 3, 5, 4, 4, 5, 4, 3, 4, 4, 4, 4, 5, 3, 4, 4, 3, 5];
 TUHAYE_PARS.forEach((_, i) => { MAP_FILES[38 + i] = `assets/courses/tuhaye/hole${i + 1}.json`; });
+const HERON_PARS = [4, 5, 4, 3, 5, 3, 4, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5, 4];
+HERON_PARS.forEach((_, i) => { MAP_FILES[56 + i] = `assets/courses/heron/hole${i + 1}.json`; });
 // #hole-N[-sSCORES][-cCHARACTER][-kCOURSE][-p]
 //   SCORES: strokes on the course's earlier holes, dot separated, _ for a hole not played; -p: show the picker
 const HASHP = (() => {
@@ -281,6 +285,8 @@ const HOLES = [
   ...JOURNEY_PARS.map((par, i) => ({ par, ref: i + 1, seed: 2700 + i, fwHalf: 12, fromMap: true, inland: true })),
   // Tuhaye at Talisker Club, Utah (mountain course): assets/courses/tuhaye/holeN.json
   ...TUHAYE_PARS.map((par, i) => ({ par, ref: i + 1, seed: 3300 + i, fwHalf: 12, fromMap: true, inland: true, mountains: true })),
+  // Heron Lakes Great Blue, Portland (flat river-plain course full of lakes): assets/courses/heron/holeN.json
+  ...HERON_PARS.map((par, i) => ({ par, ref: i + 1, seed: 4100 + i, fwHalf: 12, fromMap: true, inland: true })),
 ];
 // Some mapped holes have no fairway drawn (e.g. Journey 7); give those one along the hole line so the landing area isn't all rough
 function synthFairway(M) {

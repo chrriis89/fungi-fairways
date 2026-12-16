@@ -29,6 +29,7 @@ Choose a course in the picker before each round:
 - **Pebble Beach (18 holes, par 72):** every hole built from real map outlines (OpenStreetMap) and real elevation data, with the Pacific all around. Unofficial fan recreation; see `assets/CREDITS.md`.
 - **Journey at Pechanga (18 holes, par 72):** the Temecula hills course, built the same way from OpenStreetMap and elevation data. Unofficial fan recreation.
 - **Tuhaye, Park City (18 holes, par 72):** the Talisker Club mountain course near Hideout, Utah. The map has its tees, fairways and greens but no hole numbers, so the routing was reconstructed from the layout and the real par sequence. Unofficial fan recreation.
+- **Heron Lakes Great Blue, Portland (18 holes, par 72):** every hole, lake and bunker from OpenStreetMap (which also carries its scorecard), with real elevation. Played from the back (green) tees. Unofficial fan recreation.
 
 
 To build another real hole: download OpenStreetMap data for the area and Terrarium elevation tiles, then run `tools/build_osm_hole.py` (usage in the file).
