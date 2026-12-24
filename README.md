@@ -40,7 +40,7 @@ To build another real hole: download OpenStreetMap data for the area and Terrari
 - **Hole 1** (par 4, ~400 yd dogleg right)
 - **Hole 2** (par 3, ~175 yd from an elevated tee, all carry over the crab's pond to a bunkered green)
 
-Before each round, pick a golfer, then a course. Make your own realistic golfer (name, body, height, build, muscle, face, skin, hairstyle and colour, facial hair, eyes, shirt, trousers, shoes and cap) and save as many as you like on your device, or play as Fun Guy the mushroom. The pin moves to a new spot on the green every time you play a hole. The end-of-hole card shows your running total.
+Before each round, pick a golfer (Thomas, Anna, The Great Moomsi, TeeHubz, Fun Guy the mushroom, or make your own: gender, cap or no hat, skin, hair, shirt, pants and shoes), then a course. The pin moves to a new spot on the green every time you play a hole. The end-of-hole card shows your running total.
 
 ### Hole 1 details
 - Giant mushrooms: fly over them, or bounce off their stems and caps
@@ -48,7 +48,6 @@ Before each round, pick a golfer, then a course. Make your own realistic golfer 
 - Ball flight with drag, backspin lift, side spin and wind; sloped green with break
 
 ## Tech
-Golfer body from MakeHuman (CC0), baked by `tools/build_avatar.py`; see `assets/CREDITS.md`.
 Photo sky, HDR lighting and grass and sand textures from Poly Haven (CC0); see `assets/CREDITS.md`. The game falls back to a drawn sky if they can't load.
 Plain HTML + [three.js r128](https://threejs.org) (bundled in `vendor/`, MIT licence). No build step.
 Blue daytime sky (custom shader) with a high sun, physically based lighting with image-based light from the sky, ACES tone mapping, 3D grass around the ball, procedural textures (no image assets).
