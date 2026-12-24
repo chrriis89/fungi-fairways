@@ -20,9 +20,6 @@ Built with `tools/build_osm_hole.py`. "Pebble Beach", "Journey at Pechanga", "Tu
 
 Built with `tools/build_osm_hole.py`.
 
-## Golfer photos and logo
+## Golfer body (`assets/avatar/`)
 
-| File | Source | Notes |
-|------|--------|-------|
-| `faces/*.jpg` | Photos of the golfers, supplied by the game's owner | Not for reuse |
-| `logos/atm.png` | Texas A&M logo, supplied by the game's owner | Registered trademark of Texas A&M University; used for a personal fan character only |
+The made-your-own golfer's body mesh, skeleton, skin weights, shape targets and eye texture come from [MakeHuman](https://github.com/makehumancommunity/makehuman) system assets, released under CC0. `tools/build_avatar.py` bakes them into `body.bin`, `body.json` and `eye.png`.

@@ -120,12 +120,22 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 #pick .courses button:last-child:nth-child(odd){grid-column:1/-1}
 #pick .golfers button{font-size:12.5px;line-height:1.1;padding:5px 2px;min-height:0;flex-direction:row;gap:4px;justify-content:flex-start;text-align:left}
 #pick .golfers svg{width:26px;height:32px;flex:none}
-#custom{text-align:left;margin:-6px 0 10px;display:flex;flex-direction:column;gap:5px}
+#custom{text-align:left;margin:-4px 0 10px;display:flex;flex-direction:column;gap:7px;max-height:min(46vh,380px);overflow-y:auto;padding:2px 2px 6px;-webkit-overflow-scrolling:touch}
+#pick .sub{margin:4px 0 0;font-size:13px;opacity:.7}
+#golferList{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+#golferList button{min-height:58px!important;font-size:12px!important;padding:6px 2px!important;gap:3px!important;overflow:hidden;text-overflow:ellipsis}
+#golferList .dot{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)}
+#golferList .plus{font-size:24px;line-height:1;color:var(--red)}
+#custom input[type=text]{font:inherit;font-size:16px;padding:6px 10px;border-radius:10px;border:2px solid rgba(42,31,46,.15);flex:1;min-width:0}
+#custom input[type=range]{flex:1;accent-color:var(--red);min-width:0}
+#custom .seg{flex-wrap:wrap}
+#custom .seg button{padding:4px 10px!important}
+#custom .del{align-self:flex-start;font:inherit;font-size:13px;color:#a3241a;background:none;border:0;padding:4px 0;text-decoration:underline}
 #pick .sheet.custom .golfers button{min-height:0;padding:5px 1px;font-size:10.5px}
 #pick .sheet.custom .golfers svg{width:24px;height:30px}
 #pick .sheet.custom h2{font-size:20px}
 #custom .crow{display:flex;align-items:center;gap:10px}
-#custom .crow>span{width:52px;flex:none;font-size:14px;font-weight:600}
+#custom .crow>span{width:74px;flex:none;font-size:13px;font-weight:600}
 #custom .seg{display:flex;gap:6px}
 #custom .seg button{font:inherit;font-size:14px;font-weight:600;padding:4px 14px;border-radius:999px;border:2px solid rgba(42,31,46,.15);background:#fff;color:#2a1f2e}
 #custom .seg button.on{border-color:var(--red);background:#ffece9}
@@ -173,24 +183,9 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 <div id="boostChip" hidden>Rainbow shot ready</div>
 <div id="toast"></div>
 <div id="done" hidden><div class="card"><h1 id="doneTitle">Par!</h1><p id="doneText">4 strokes on a par 4</p><p id="doneTotal" class="tot"></p><div id="scorecard"></div><button id="next" type="button">Next hole</button><button id="again" class="ghost" type="button">Replay hole</button></div></div>
-<div id="pick" hidden><div class="sheet"><div id="stepGolfer"><h2>Choose your golfer</h2>
-  <div class="opts golfers">
-    <button type="button" data-c="m"><svg viewBox="0 0 40 48" aria-hidden="true"><circle cx="20" cy="10" r="6" fill="#b98466"/><path d="M13 8a7 6 0 0 1 14 0h4v2H13z" fill="#1f2b45"/><path d="M12 18h16l2 14H10z" fill="#d8d2c6"/><path d="M12 32h7l-1 15h-5zM21 32h7l-1 15h-5z" fill="#262b38"/></svg>Thomas</button>
-    <button type="button" data-c="f"><svg viewBox="0 0 40 48" aria-hidden="true"><path d="M26 8q6 2 4 12l-3-1q1-6-1-8z" fill="#4a2e1a"/><circle cx="20" cy="10" r="6" fill="#d9a585"/><path d="M13 8a7 6 0 0 1 14 0h4v2H13z" fill="#e9a3b8"/><path d="M12 18h16l2 12H10z" fill="#e9a3b8"/><path d="M10 30h20l2 6H8z" fill="#e8e5df"/><path d="M14 36h4l-1 11h-3zM22 36h4l-1 11h-3z" fill="#d9a585"/></svg>Anna</button>
-    <button type="button" data-c="h"><svg viewBox="0 0 40 48" aria-hidden="true"><circle cx="20" cy="10" r="6" fill="#c9946c"/><path d="M14.5 12.5a5.8 5.8 0 0 0 11 0q-5.500 2-11 0z" fill="#8d8379"/><path d="M13.8 8a6.3 6.3 0 0 1 12.4 0q-6.200-3.500-12.400 0z" fill="#17120f"/><path d="M8 19l5-1v6zM32 19l-5-1v6z" fill="#c9946c"/><path d="M13 18h14l1 14H12z" fill="#cf1f2b"/><path d="M16 18l4 5 4-5" fill="none" stroke="#111114" stroke-width="1.4"/><path d="M17 18.500l3 6 3-6" fill="none" stroke="#e6b93c" stroke-width=".7"/><rect x="18.800" y="24" width="2.400" height="2.600" fill="#e6b93c"/><path d="M12 32h7l-1 15h-5zM21 32h7l-1 15h-5z" fill="#121214"/></svg>The Great Moomsi</button>
-    <button type="button" data-c="t"><svg viewBox="0 0 40 48" aria-hidden="true"><circle cx="20" cy="10" r="6" fill="#dcab84"/><path d="M13.8 8a6.3 6.300 0 0 1 12.400 0q-6.200-3.500-12.400 0z" fill="#0f0d0c"/><path d="M12 18h16l2 14H10z" fill="#f4f2ee" stroke="#d8d4ca" stroke-width=".6"/><text x="20" y="28.500" font-size="8" font-weight="900" text-anchor="middle" font-family="Georgia,serif" fill="#500000">ATM</text><path d="M12 32h7l-1 15h-5zM21 32h7l-1 15h-5z" fill="#500000"/><circle cx="20" cy="33" r="1.600" fill="none" stroke="#d9a93a" stroke-width="1"/></svg>TeeHubz</button>
-    <button type="button" data-c="s"><svg viewBox="0 0 40 48" aria-hidden="true"><path d="M3 20a17 15 0 0 1 34 0z" fill="#c22a1c"/><circle cx="12" cy="13" r="2.5" fill="#f6efe0"/><circle cx="22" cy="9" r="3" fill="#f6efe0"/><circle cx="30" cy="15" r="2" fill="#f6efe0"/><path d="M13 20h14l2 26H11z" fill="#efe6d3"/><circle cx="17" cy="26" r="1.8" fill="#111"/><circle cx="23" cy="26" r="1.8" fill="#111"/><path d="M11 30l-7 6M29 30l7 6" stroke="#efe6d3" stroke-width="3.5" stroke-linecap="round"/></svg>Fun Guy</button>
-    <button type="button" data-c="c"><svg viewBox="0 0 40 48" aria-hidden="true"><circle cx="20" cy="10" r="6" fill="#d8d0c6"/><path d="M12 18h16l2 14H10z" fill="#d8d0c6"/><path d="M12 32h7l-1 15h-5zM21 32h7l-1 15h-5z" fill="#d8d0c6"/><circle cx="29" cy="31" r="8" fill="#e0382c"/><path d="M29 27v8M25 31h8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>Make your own</button>
-  </div>
-  <div id="custom" hidden>
-    <div class="crow"><span>Golfer</span><div class="seg" data-f="g"><button type="button" data-v="m">Male</button><button type="button" data-v="f">Female</button></div></div>
-    <div class="crow"><span>Hat</span><div class="seg" data-f="hat"><button type="button" data-v="y">Cap</button><button type="button" data-v="n">No hat</button></div></div>
-    <div class="crow"><span>Skin</span><div class="sw" data-f="skin"></div></div>
-    <div class="crow"><span>Hair</span><div class="sw" data-f="hair"></div></div>
-    <div class="crow"><span>Shirt</span><div class="sw" data-f="shirt"></div></div>
-    <div class="crow"><span>Pants</span><div class="sw" data-f="pants"></div></div>
-    <div class="crow"><span>Shoes</span><div class="sw" data-f="shoe"></div></div>
-  </div>
+<div id="pick" hidden><div class="sheet"><div id="stepGolfer"><h2>Choose your golfer</h2><p class="sub" id="golferSub">Make your own golfer, or pick one you saved</p>
+  <div class="opts golfers" id="golferList"></div>
+  <div id="custom" hidden></div>
   <button id="toCourse" class="go" type="button">Next: choose course</button></div>
   <div id="stepCourse" hidden><h2>Choose your course</h2>
   <div class="opts courses">
@@ -206,6 +201,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
   <button id="backGolfer" class="back" type="button">‹ Change golfer</button></div></div></div>
 <div id="loading">Growing mushrooms…</div>
 <script src="vendor/three.min.js"></script>
+<script src="avatar.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -228,7 +224,7 @@ HERON_PARS.forEach((_, i) => { MAP_FILES[56 + i] = `assets/courses/heron/hole${i
 // #hole-N[-sSCORES][-cCHARACTER][-kCOURSE][-p]
 //   SCORES: strokes on the course's earlier holes, dot separated, _ for a hole not played; -p: show the picker
 const HASHP = (() => {
-  const m = location.hash.match(/^#hole-(\d+)(?:-s([\d._]+))?(?:-c([mfshtc]))?(?:-k([a-z]+))?(-p)?$/);
+  const m = location.hash.match(/^#hole-(\d+)(?:-s([\d._]+))?(?:-c([mfshtca]))?(?:-k([a-z]+))?(-p)?$/);
   const k = m && m[4] && COURSES[m[4]] ? m[4] : 'forest', holes = COURSES[k].holes;
   const n = m ? Math.max(1, Math.min(holes.length, +m[1])) : 1;
   const scores = (m && m[2] ? m[2].split('.') : []).slice(0, n - 1).map(v => v === '_' || v === '' ? null : +v);
@@ -245,8 +241,9 @@ function pip(poly, x, z) {   // point in polygon (even-odd)
 }
 function loadMap() { const f = MAP_FILES[HASHP.idx]; return f ? fetch(f).then(r => { if (!r.ok) throw new Error('map ' + r.status); return r.json(); }) : Promise.resolve(null); }
 if (!window.THREE) $('loading').textContent = 'Could not load the 3D engine. Check your connection and reload.';
-else Promise.all([loadAssets().catch(err => { console.warn('Photo assets unavailable, using drawn sky', err); return null; }), loadMap()])
-  .then(([AS, MAP]) => start(AS, MAP), err => { console.error(err); $('loading').textContent = 'Could not load this course. Check your connection and reload.'; });
+else Promise.all([loadAssets().catch(err => { console.warn('Photo assets unavailable, using drawn sky', err); return null; }), loadMap(),
+    window.FFAvatar ? FFAvatar.load('assets/avatar/').catch(err => { console.warn('Golfer body unavailable', err); return null; }) : null])
+  .then(([AS, MAP, AV]) => start(AS, MAP, AV), err => { console.error(err); $('loading').textContent = 'Could not load this course. Check your connection and reload.'; });
 // Photo sky (Poly Haven, CC0) for the backdrop, its HDR version for lighting, and photo grass and sand for ground detail
 function loadAssets() {
   const tl = new THREE.TextureLoader(), img = u => new Promise((res, rej) => tl.load(u, res, undefined, rej));
@@ -255,7 +252,7 @@ function loadAssets() {
   return Promise.all([img('assets/sky.jpg'), hdr, img('assets/grass.jpg'), img('assets/sand.jpg')]).then(([sky, env, grass, sand]) => ({ sky, env, grass, sand }));
 }
 
-function start(AS, MAP) {
+function start(AS, MAP, AV) {
 const T = THREE, DEG = Math.PI / 180;
 const lin = h => new T.Color(h).convertSRGBToLinear();
 
@@ -1517,62 +1514,11 @@ const capParts = [], herlParts = [], custHairM = [], teeParts = [];
 buildList = capParts;
 piece(new T.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), GM.cap, headG, v3(0, .03, -.005), v3(.1, .085, .107));
 piece(new T.CylinderGeometry(1, 1, 1, 20, 1, false, -Math.PI / 2, Math.PI), GM.cap, headG, v3(0, .035, .06), v3(.095, .008, .09));
-// The Great Moomsi: black hair, thin gold chain, basketball jersey with a number (arms bare), black joggers
-buildList = herlParts;
-photoFace('assets/faces/moomsi.jpg');
-GM.blackHair = gmat('#2a2522', .65); GM.trim = gmat('#111114', .7); GM.gold = gmat('#e6b93c', .25, 1);
-piece(SPH, GM.blackHair, headG, v3(0, .034, -.026), v3(.095, .086, .098));   // short crop
-// his captain's hat (white crown, black band and peak, gold cord, anchor badge), worn tipped back a little
-{ const hat = new T.Group(); hat.position.set(0, .012, -.006); hat.rotation.x = -.16; headG.add(hat);
-  GM.hatWhite = gmat('#f1efe8', .7); GM.hatBlack = gmat('#121318', .35);
-  piece(new T.CylinderGeometry(1, 1, 1, 36), GM.hatBlack, hat, v3(0, .072, 0), v3(.099, .034, .104));
-  piece(new T.CylinderGeometry(1.14, 1, 1, 36), GM.hatWhite, hat, v3(0, .112, -.004), v3(.1, .05, .106));
-  piece(SPH, GM.hatWhite, hat, v3(0, .137, -.006), v3(.113, .018, .12));
-  const peak = piece(new T.CylinderGeometry(1, 1, 1, 24, 1, false, -Math.PI / 2, Math.PI), GM.hatBlack, hat, v3(0, .06, .062), v3(.094, .007, .088)); peak.rotation.x = .3;
-  for (const y of [.079, .091]) { const cord = piece(new T.TorusGeometry(1, .065, 8, 40, Math.PI), GM.gold, hat, v3(0, y, 0), v3(.104, .108, .108)); cord.rotation.x = Math.PI / 2; }
-  const badgeTex = canvasTex(128, 112, (g) => {
-    g.fillStyle = '#151a33'; g.fillRect(34, 4, 60, 56);
-    g.strokeStyle = '#e2b53e'; g.fillStyle = '#e2b53e'; g.lineWidth = 5; g.lineCap = 'round';
-    g.beginPath(); g.arc(64, 15, 5, 0, Math.PI * 2); g.stroke();
-    g.beginPath(); g.moveTo(64, 20); g.lineTo(64, 52); g.moveTo(52, 27); g.lineTo(76, 27); g.stroke();
-    g.beginPath(); g.arc(64, 36, 17, .35, Math.PI - .35); g.stroke();
-    g.font = '900 24px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.fillStyle = '#151a33'; g.fillText('CAPTAIN', 64, 84);
-  });
-  const badge = piece(new T.PlaneGeometry(.08, .07), new T.MeshStandardMaterial({ map: badgeTex, transparent: true, roughness: .7 }), hat, v3(0, .113, .121)); badge.rotation.x = -.27; badge.castShadow = false; }
-piece(new T.TorusGeometry(.07, .012, 8, 32), GM.trim, spine, v3(0, .525, .01)).rotation.x = 1.35;   // black collar trim
-{ const ch = piece(new T.TorusGeometry(.082, .0045, 8, 40), GM.gold, spine, v3(0, .535, .045)); ch.rotation.x = 1.05; }
-{ const numTex = canvasTex(128, 160, (g) => { g.font = '900 130px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 10; g.strokeStyle = '#111114'; g.strokeText('7', 64, 86); g.fillStyle = '#ffffff'; g.fillText('7', 64, 86); });
-  const nm = new T.MeshStandardMaterial({ map: numTex, transparent: true, roughness: .8, side: T.DoubleSide });
-  const back = piece(new T.PlaneGeometry(.15, .19), nm, torso, v3(0, .34, -.127)); back.rotation.y = Math.PI; back.castShadow = false;
-  const gTex = canvasTex(64, 64, (g) => { g.font = '900 60px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#e6b93c'; g.fillText('G', 32, 35); });
-  const pend = piece(new T.PlaneGeometry(.038, .038), new T.MeshStandardMaterial({ map: gTex, transparent: true, roughness: .3, metalness: .8, side: T.DoubleSide }), torso, v3(0, .4, .129)); pend.castShadow = false;   // gold "G" pendant
-  for (const sx of [-1, 1]) limb(piece(UNIT, GM.gold, torso), v3(sx * .045, .5, .1), v3(0, .415, .128), .0025); }   // pendant chain
-for (const sx of [-1, 1]) piece(new T.TorusGeometry(.078, .009, 8, 24), GM.trim, torso, v3(sx * .175, .47, 0)).rotation.y = Math.PI / 2;   // gold armhole trim
 GM.hair = gmat('#4a2e1a', .7);
 buildList = custHairM;   // short hair for a made-your-own male golfer: crown with a hairline, short back and sides
 piece(SPH, GM.hair, headG, v3(0, .006, -.024), v3(.096, .09, .1));
 { const top = piece(new T.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), GM.hair, headG, v3(0, .034, -.004), v3(.099, .07, .104)); top.rotation.x = -.3; }
 for (const sx of [-1, 1]) piece(SPH, GM.hair, headG, v3(sx * .08, -.005, -.025), v3(.022, .05, .055));
-const LOGO_AR = 145 / 175;   // the logo image's height / width
-// TeeHubz: his photo face, short dark fade with a lifted front, white shirt with a maroon ATM-style logo, an Aggie ring
-buildList = teeParts;
-photoFace('assets/faces/teehubz.jpg');
-GM.teeHair = gmat('#1e1714', .6); GM.teeFade = gmat('#3a2c25', .85); GM.ringGold = gmat('#d9a93a', .22, 1); GM.ringStone = gmat('#6a0d16', .15, .2);
-piece(SPH, GM.teeFade, headG, v3(0, .006, -.024), v3(.095, .09, .1));   // faded back and sides
-{ const top = piece(new T.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), GM.teeHair, headG, v3(0, .044, -.01), v3(.092, .066, .094)); top.rotation.x = -.3; }
-for (const sx of [-1, 1]) piece(SPH, GM.teeFade, headG, v3(sx * .074, .005, -.04), v3(.022, .048, .05));   // faded sides, behind the ears
-// the swept-up front: a raised quiff brushed back over the crown
-for (const [x, y, z, sx, sy, sz, r] of [[0, .1, .05, .06, .026, .045, -.7], [0, .104, .005, .07, .025, .06, -.3]])
-  piece(SPH, GM.teeHair, headG, v3(x, y, z), v3(sx, sy, sz)).rotation.x = r;
-{ const logo = new T.TextureLoader().load('assets/logos/atm.png'); logo.encoding = T.sRGBEncoding; logo.anisotropy = 4;   // the Texas A&M logo TeeHubz supplied
-  const lm = new T.MeshStandardMaterial({ map: logo, transparent: true, roughness: .85, side: T.DoubleSide });
-  const front = piece(new T.PlaneGeometry(.1, .1 * LOGO_AR), lm, torso, v3(0, .37, .127)); front.castShadow = false;
-  const back = piece(new T.PlaneGeometry(.15, .15 * LOGO_AR), lm, torso, v3(0, .35, -.127)); back.rotation.y = Math.PI; back.castShadow = false; }
-// the Aggie ring rides on the hands (placed in poseGolfer)
-const aggieRing = new T.Group(); golfer.add(aggieRing); teeParts.push(aggieRing);
-{ const band = new T.Mesh(new T.TorusGeometry(.019, .006, 10, 28), GM.ringGold); band.castShadow = true; aggieRing.add(band);
-  const crown = new T.Mesh(new T.CylinderGeometry(.011, .012, .008, 16), GM.ringGold); crown.position.set(0, .022, 0); aggieRing.add(crown);
-  const stone = new T.Mesh(new T.CylinderGeometry(.008, .008, .009, 16), GM.ringStone); stone.position.set(0, .024, 0); aggieRing.add(stone); }
 // female golfer extras: hair, ponytail, skort
 buildList = femaleParts;
 piece(SPH, GM.hair, headG, v3(0, -.005, -.02), v3(.097, .085, .1));
@@ -1623,6 +1569,9 @@ const CUSTOM_OPTS = {
 let custom = { g: 'm', hat: 'n', skin: '#e4b896', hair: '#3b2516', shirt: '#1f4fa3', pants: '#262b38', shoe: '#efeeea' };
 try { custom = { ...custom, ...JSON.parse(localStorage.getItem('ff-custom') || '{}') }; } catch (_) {}
 function setCharacter(id) {
+  const useAv = !!AV && id !== 's';   // everyone but Fun Guy is a made-your-own golfer
+  oldBody.visible = !useAv; avatarG.visible = useAv;
+  if (useAv) { charId = 'a'; if (!AVM) buildAvatar(); try { localStorage.setItem('ff-char', 'a'); } catch (_) {} return; }
   charId = CHARS[id] ? id : 'm'; const C = CHARS[charId];
   const pal = { shoe: '#efeeea', hair: '#4a2e1a', ...C.pal };
   if (charId === 'c') Object.assign(pal, { skin: custom.skin, hair: custom.hair, shirt: custom.shirt, sleeve: custom.shirt, pants: custom.pants, shoe: custom.shoe, cap: custom.shirt });   // the cap matches the shirt
@@ -1641,14 +1590,97 @@ function setCharacter(id) {
   SHOULDER_X = charId === 'c' && custom.g === 'f' ? .165 : C.shoulder;
   try { localStorage.setItem('ff-char', charId); } catch (_) {}
 }
+// ---- the realistic, made-your-own golfer (avatar.js), posed through its skeleton ----
+const oldBody = new T.Group(); golfer.add(oldBody);
+[...golfer.children].forEach(ch => { if (ch !== oldBody && ch !== shaft && ch !== gripM && !Object.values(HEADS).includes(ch)) oldBody.add(ch); });
+const avatarG = new T.Group(); avatarG.scale.setScalar(1 / .9144); golfer.add(avatarG);   // the body is built in metres, the course in yards
+const FACES = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [.5, 0, .5], [1 / 3, 1 / 3, 1 / 3], [.5, .5, 0]];
+const GOLFER_DEF = { name: 'Golfer', sex: 0, weight: 0, muscle: 0, height: 0, face: FACES[4], skin: '#c9946c', hair: '#2a1d14', hairStyle: 'short', beard: 'none', eyes: '#4a3424', shirt: '#f2f2ee', pants: '#2c3440', shoes: '#f4f4f2', hatOn: false, hat: '#1d2a44' };
+let golfers = [], golferI = 0, AVM = null;
+try { golfers = JSON.parse(localStorage.getItem('ff-golfers') || '[]'); golferI = +(localStorage.getItem('ff-golfer-i') || 0); } catch (_) {}
+if (!Array.isArray(golfers) || !golfers.length) golfers = [{ ...GOLFER_DEF, name: 'Golfer 1' }];
+golferI = clamp(golferI | 0, 0, golfers.length - 1);
+function saveGolfers() { try { localStorage.setItem('ff-golfers', JSON.stringify(golfers)); localStorage.setItem('ff-golfer-i', golferI); } catch (_) {} }
+function buildAvatar() {
+  if (AVM) { avatarG.remove(AVM.group); AVM.dispose(); AVM = null; }
+  if (!AV) return;
+  AVM = FFAvatar.build(AV, { ...GOLFER_DEF, ...golfers[golferI] });
+  avatarG.add(AVM.group);
+  const B = AVM.bones; AVM.rootY = B.root.position.y;
+  AVM.group.updateMatrixWorld(true);
+  const wp = b => B[b].getWorldPosition(new T.Vector3());
+  AVM.L1 = wp('upperarm01.L').distanceTo(wp('lowerarm01.L')); AVM.L2 = wp('lowerarm01.L').distanceTo(wp('wrist.L'));   // in avatar-group units
+  AVM.footY = AVM.group.worldToLocal(wp('foot.L')).y;
+  if (golferClub) setGolferClub(golferClub);
+}
+const EUL = new T.Euler(), QA = new T.Quaternion(), QB = new T.Quaternion(), VA = new T.Vector3(), VB = new T.Vector3(), VC = new T.Vector3(), VD = new T.Vector3();
+// address posture: knees flexed, bent forward from the hips, eyes on the ball; turn = shoulder turn (radians)
+function avatarStance(pt, turn) {
+  const B = AVM.bones, bend = pt ? .62 : .5, rot = (b, x, y, z) => { if (B[b]) B[b].quaternion.setFromEuler(EUL.set(x, y, z, 'XYZ')); };
+  for (const k in B) B[k].quaternion.identity();
+  rot('spine05', bend * .55, turn * .12, 0); rot('spine04', bend * .2, turn * .2, 0); rot('spine03', bend * .15, turn * .24, 0); rot('spine02', bend * .1, turn * .22, 0); rot('spine01', 0, turn * .22, 0);
+  rot('neck01', .15, -turn * .45, 0); rot('neck02', .1, -turn * .25, 0); rot('head', pt ? .55 : .42, -turn * .2, 0);
+  for (const [sd, sg] of [['.L', 1], ['.R', -1]]) {
+    rot('upperleg01' + sd, -.24, 0, .075 * sg); rot('lowerleg01' + sd, .42, 0, 0); rot('foot' + sd, -.18, 0, -.075 * sg);
+    rot('clavicle' + sd, 0, 0, 0);
+  }
+  B.root.position.y = AVM.rootY;
+  AVM.group.updateMatrixWorld(true);
+  const fy = AVM.group.worldToLocal(B['foot.L'].getWorldPosition(VA)).y;
+  B.root.position.y = AVM.rootY - (fy - AVM.footY);   // keep the feet planted
+  AVM.group.updateMatrixWorld(true);
+}
+// point a bone (whose rest pose has no rotation) so the line to its child runs along dir (world)
+function aimBone(bone, child, dir) {
+  bone.parent.getWorldQuaternion(QA).invert();
+  VA.copy(dir).applyQuaternion(QA).normalize(); VB.copy(child.position).normalize();
+  bone.quaternion.setFromUnitVectors(VB, VA); bone.updateMatrixWorld(true);
+}
+function reachArm(sd, target, pole) {   // two-bone IK to a world target, elbow toward pole
+  const B = AVM.bones, up = B['upperarm01' + sd], up2 = B['upperarm02' + sd], lo = B['lowerarm01' + sd], lo2 = B['lowerarm02' + sd], wr = B['wrist' + sd];
+  const S = up.getWorldPosition(VC), sc = avatarG.scale.x, L1 = AVM.L1 * sc, L2 = AVM.L2 * sc;
+  VD.subVectors(target, S); const d = Math.min(VD.length(), (L1 + L2) * .999); VD.normalize();
+  const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  VB.copy(pole).addScaledVector(VD, -pole.dot(VD)).normalize();
+  const E = new T.Vector3().copy(S).addScaledVector(VD, a).addScaledVector(VB, h);
+  aimBone(up, up2, VA.subVectors(E, S));
+  const T2 = new T.Vector3().copy(S).addScaledVector(VD, d);
+  aimBone(lo, lo2, VA.subVectors(T2, E));
+  return wr;
+}
+const WT = new T.Vector3(), WT2 = new T.Vector3(), PL = new T.Vector3(), CVW = new T.Vector3();
+function poseAvatar(th, pt) {
+  avatarStance(pt, clamp(-th * (pt ? .9 : .5), -1.7, 1.7));
+  golfer.updateMatrixWorld(true);
+  CVW.copy(CV).transformDirection(golfer.matrixWorld);
+  // left hand on top of the grip, right hand just below it
+  WT.copy(HV).addScaledVector(CV, .015); golfer.localToWorld(WT);
+  WT2.copy(HV).addScaledVector(CV, .1); golfer.localToWorld(WT2);
+  for (const [sd, tgt, px] of [['.L', WT, .25], ['.R', WT2, -.35]]) {
+    PL.set(px, -1, -.5).transformDirection(golfer.matrixWorld);
+    const wr = reachArm(sd, tgt, PL), B = AVM.bones;
+    VA.copy(B['lowerarm02' + sd].getWorldPosition(VB)); VC.subVectors(tgt, VA).normalize();
+    aimBone(wr, B['metacarpal2' + sd] || wr.children[0], VD.copy(VC).addScaledVector(CVW, .9));   // the hand wraps toward the shaft
+    for (const f of [2, 3, 4, 5]) for (const k of [1, 2, 3]) { const fb = B[`finger${f}-${k}${sd}`]; if (fb) fb.quaternion.setFromAxisAngle(V3X, k === 1 ? .9 : 1.2); }
+    const th1 = B['finger1-2' + sd]; if (th1) th1.quaternion.setFromAxisAngle(V3X, .5);
+  }
+}
 const SW = { pivot: new T.Vector3(), H0: new T.Vector3(), ballL: new T.Vector3(), n: new T.Vector3(), c0: new T.Vector3(), len: 1 };
 let golferClub = CLUBS[0];
 function setGolferClub(c) {
   golferClub = c;
-  const hy = c.putter ? .72 : .8, hz = c.putter ? .3 : .33, hx = c.putter ? 0 : .04;
+  let hy = c.putter ? .72 : .8, hz = c.putter ? .3 : .33, hx = c.putter ? 0 : .04;
+  if (AVM && avatarG.visible) {   // hands hang from this golfer's own shoulders, arms nearly straight
+    avatarStance(!!c.putter, 0); golfer.updateMatrixWorld(true);
+    const l = golfer.worldToLocal(AVM.bones['upperarm01.L'].getWorldPosition(VA)), r = golfer.worldToLocal(AVM.bones['upperarm01.R'].getWorldPosition(VB));
+    const mid = l.add(r).multiplyScalar(.5), arm = (AVM.L1 + AVM.L2) * avatarG.scale.x;
+    hy = mid.y - arm * (c.putter ? .8 : .86); hz = mid.z + arm * (c.putter ? .42 : .38);
+    AVM.pivot = mid.clone();
+  }
   SW.len = c.len; SW.H0.set(hx, hy, hz);
   SW.ballL.set(c.bx, .02, hz + Math.sqrt(Math.max(.01, c.len ** 2 - (hy - .02) ** 2 - (c.bx - hx) ** 2)));
   spine.updateMatrix(); SW.pivot.set(0, .42, 0).applyMatrix4(spine.matrix);
+  if (AVM && avatarG.visible && AVM.pivot) SW.pivot.copy(AVM.pivot);
   SW.c0.subVectors(SW.ballL, SW.H0).normalize();
   SW.n.crossVectors(V3X, LA.subVectors(SW.ballL, SW.pivot)).normalize();
   for (const k in HEADS) HEADS[k].visible = k === c.head;
@@ -1661,6 +1693,7 @@ function poseGolfer() {
   spine.updateMatrix(); torso.updateMatrix();
   HV.copy(SW.H0).sub(SW.pivot).applyAxisAngle(SW.n, th).add(SW.pivot);   // hands travel on the swing plane
   CV.copy(SW.c0).applyAxisAngle(SW.n, th + swing.hinge);                // club adds wrist hinge
+  if (AVM && avatarG.visible) poseAvatar(th, pt); else {
   [-1, 1].forEach((sx, i) => SH[i].set(sx * SHOULDER_X, .48, 0).applyMatrix4(torso.matrix).applyMatrix4(spine.matrix));
   const L1 = .34, L2 = .33;
   for (let i = 0; i < 2; i++) {                                         // two-bone arms reaching the grip
@@ -1672,7 +1705,7 @@ function poseGolfer() {
     limb(arms[i * 2], S, EL, .056); limb(arms[i * 2 + 1], EL, HV, .046); elbows[i].position.copy(EL);
   }
   hands.position.copy(HV);
-  if (aggieRing.visible) { aggieRing.position.copy(HV).addScaledVector(CV, .035); aggieRing.position.x += .03; aggieRing.quaternion.setFromUnitVectors(UP, CV); }
+  }
   EL.copy(HV).addScaledVector(CV, SW.len);
   limb(shaft, HV, EL, .0065);
   TV.copy(HV).addScaledVector(CV, -.07); LB.copy(HV).addScaledVector(CV, .2); limb(gripM, TV, LB, .011);
@@ -2779,23 +2812,86 @@ function frameBody(now) {
 }
 let picking = false;
 {
-  let saved = 'm'; try { saved = localStorage.getItem('ff-char') || 'm'; } catch (_) {}
+  let saved = 'a'; try { saved = localStorage.getItem('ff-char') || 'a'; } catch (_) {}
   setCharacter(HASH_CHAR || saved);
-  const pickEl = $('pick'), opts = [...pickEl.querySelectorAll('[data-c]')];
+  const pickEl = $('pick');
   const step = n => { $('stepGolfer').hidden = n !== 1; $('stepCourse').hidden = n !== 2; try { sessionStorage.setItem('ff-step', n); } catch (_) {} };
-  const markCustom = () => {
-    pickEl.querySelectorAll('#custom [data-f]').forEach(row => row.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === custom[row.dataset.f])));
+  // ---- golfer list and editor: everything is saved on this device ----
+  const SWATCH = {
+    skin: ['#f6dcc8', '#eac3a3', '#dca787', '#c9946c', '#b07a55', '#96613f', '#7c4a2f', '#5e3622', '#46281a', '#2f1b12'],
+    hair: ['#0e0b0a', '#2a1d14', '#4a2e1a', '#6b4425', '#8f5a2e', '#b07b3e', '#d6b06a', '#e8d3a0', '#a8a29a', '#e6e2dc', '#8e2f1c'],
+    eyes: ['#3a2518', '#5a3a22', '#7a5a2e', '#4d6b3a', '#3a6a8a', '#5f7f9a', '#6b6b6b'],
+    shirt: ['#f4f3ef', '#16161a', '#cf1f2b', '#1f4fa3', '#2f8a4a', '#9fd0ef', '#e9a3b8', '#f2c230', '#6a3fa0', '#500000', '#ff7a1a'],
+    pants: ['#16161a', '#2c3440', '#f4f2ee', '#c9b48a', '#6d6a64', '#2e4a7a', '#500000', '#4a5a3a'],
+    shoes: ['#f4f4f2', '#16161a', '#7a4b2a', '#cf1f2b', '#1f4fa3', '#9aa0a6'],
+    hat: ['#1d2a44', '#f4f3ef', '#16161a', '#cf1f2b', '#2f8a4a', '#500000', '#c9b48a'],
   };
-  pickEl.querySelectorAll('#custom .sw').forEach(row => {   // colour swatches
-    row.innerHTML = CUSTOM_OPTS[row.dataset.f].map(c => `<button type="button" data-v="${c}" style="background:${c}" aria-label="${row.dataset.f} ${c}"></button>`).join('');
-  });
-  pickEl.querySelectorAll('#custom [data-f]').forEach(row => row.addEventListener('click', e => {
+  const ED = [
+    ['name', 'text', 'Name'],
+    ['sex', 'seg', 'Body', [[0, 'Male'], [1, 'Female']]],
+    ['height', 'range', 'Height'], ['weight', 'range', 'Build'], ['muscle', 'range', 'Muscle'],
+    ['faceI', 'seg', 'Face', FACES.map((_, k) => [k, String(k + 1)])],
+    ['skin', 'sw', 'Skin'],
+    ['hairStyle', 'seg', 'Hair', [['bald', 'Bald'], ['buzz', 'Buzz'], ['short', 'Short'], ['medium', 'Medium'], ['long', 'Long'], ['bun', 'Bun']]],
+    ['hair', 'sw', 'Hair colour'],
+    ['beard', 'seg', 'Facial hair', [['none', 'None'], ['stubble', 'Stubble'], ['full', 'Beard']]],
+    ['eyes', 'sw', 'Eyes'], ['shirt', 'sw', 'Shirt'], ['pants', 'sw', 'Trousers'], ['shoes', 'sw', 'Shoes'],
+    ['hatOn', 'seg', 'Cap', [[false, 'No cap'], [true, 'Cap']]], ['hat', 'sw', 'Cap colour'],
+  ];
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const cur = () => ({ ...GOLFER_DEF, ...golfers[golferI] });
+  const faceI = g => { const f = g.face || FACES[4]; let b = 4, bd = 9; FACES.forEach((F, k) => { const d = Math.abs(F[0] - f[0]) + Math.abs(F[1] - f[1]) + Math.abs(F[2] - f[2]); if (d < bd) { bd = d; b = k; } }); return b; };
+  const list = $('golferList'), ed = $('custom');
+  const drawList = () => {
+    list.innerHTML = golfers.map((g, k) => `<button type="button" data-g="${k}" class="${charId === 'a' && k === golferI ? 'on' : ''}"><span class="dot" style="background:${esc(g.shirt || GOLFER_DEF.shirt)}"></span>${esc(g.name || 'Golfer')}</button>`).join('')
+      + `<button type="button" data-g="new"><span class="plus">+</span>New golfer</button>`
+      + `<button type="button" data-g="s" class="${charId === 's' ? 'on' : ''}"><svg viewBox="0 0 40 48" width="26" height="30" aria-hidden="true"><path d="M3 20a17 15 0 0 1 34 0z" fill="#c22a1c"/><circle cx="12" cy="13" r="2.5" fill="#f6efe0"/><circle cx="22" cy="9" r="3" fill="#f6efe0"/><path d="M13 20h14l2 26H11z" fill="#efe6d3"/></svg>Fun Guy</button>`;
+  };
+  const drawEd = () => {
+    const g = cur(); g.faceI = faceI(g);
+    ed.innerHTML = ED.map(([k, kind, label, o]) => {
+      if (kind === 'text') return `<div class="crow"><span>${label}</span><input type="text" id="ed-name" maxlength="16" value="${esc(g.name)}"></div>`;
+      if (kind === 'range') return `<div class="crow"><span>${label}</span><input type="range" id="ed-${k}" data-k="${k}" min="-1" max="1" step=".05" value="${g[k]}"></div>`;
+      if (kind === 'seg') return `<div class="crow"><span>${label}</span><div class="seg" data-k="${k}">${o.map(([v, t]) => `<button type="button" data-v='${JSON.stringify(v)}' class="${g[k] === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
+      return `<div class="crow"><span>${label}</span><div class="sw" data-k="${k}">${SWATCH[k].map(c => `<button type="button" data-v='"${c}"' style="background:${c}" class="${g[k] === c ? 'on' : ''}" aria-label="${label} ${c}"></button>`).join('')}</div></div>`;
+    }).join('') + (golfers.length > 1 ? `<button type="button" class="del" id="ed-del">Delete this golfer</button>` : '');
+    ed.hidden = charId !== 'a' || !AV;
+  };
+  let rebuildT = 0;
+  const change = (k, v, now) => {
+    const g = golfers[golferI];
+    if (k === 'faceI') g.face = FACES[v]; else g[k] = v;
+    saveGolfers();
+    clearTimeout(rebuildT); rebuildT = setTimeout(() => buildAvatar(), now ? 0 : 120);
+  };
+  list.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    custom[row.dataset.f] = b.dataset.v; try { localStorage.setItem('ff-custom', JSON.stringify(custom)); } catch (_) {}
-    setCharacter('c'); markCustom();
-  }));
-  const mark = () => { opts.forEach(b => b.classList.toggle('on', b.dataset.c === charId)); $('custom').hidden = charId !== 'c'; pickEl.querySelector('.sheet').classList.toggle('custom', charId === 'c' && !$('stepGolfer').hidden); markCustom(); };
-  opts.forEach(b => { b.onclick = () => { setCharacter(b.dataset.c); mark(); }; });
+    const v = b.dataset.g;
+    if (v === 's') setCharacter('s');
+    else {
+      if (v === 'new') { golfers.push({ ...GOLFER_DEF, name: `Golfer ${golfers.length + 1}`, skin: SWATCH.skin[(Math.random() * 10) | 0], shirt: SWATCH.shirt[(Math.random() * 11) | 0] }); golferI = golfers.length - 1; }
+      else golferI = +v;
+      saveGolfers(); setCharacter('a'); buildAvatar();
+    }
+    mark();
+  });
+  ed.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'ed-del') { golfers.splice(golferI, 1); golferI = Math.max(0, golferI - 1); saveGolfers(); buildAvatar(); mark(); return; }
+    const row = b.closest('[data-k]'); if (!row) return;
+    change(row.dataset.k, JSON.parse(b.dataset.v), true);
+    row.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  });
+  ed.addEventListener('input', e => {
+    const t = e.target;
+    if (t.id === 'ed-name') { golfers[golferI].name = t.value.trim() || 'Golfer'; saveGolfers(); drawList(); return; }
+    if (t.dataset.k) change(t.dataset.k, +t.value);
+  });
+  const mark = () => {
+    drawList(); drawEd();
+    $('golferSub').hidden = !AV;
+    pickEl.querySelector('.sheet').classList.toggle('custom', charId === 'a' && !$('stepGolfer').hidden);
+  };
   $('toCourse').onclick = () => { step(2); mark(); };
   $('backGolfer').onclick = () => { step(1); mark(); };
   $('pickGo').onclick = () => { picking = false; pickEl.hidden = true; step(1); showHintOnce(); };
