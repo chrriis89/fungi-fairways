@@ -197,7 +197,7 @@
   const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
   function build(data, o) {
-    o = Object.assign({ sex: 0, weight: 0, muscle: 0, height: 0, skin: '#c58c6a', hair: '#2a1d14', eyes: '#4a3424', shirt: '#f2f2ee', pants: '#2c3440', shoes: '#f4f4f2', hat: '#1d2a44', hairStyle: 'short', beard: 'none', hatOn: false, sleeve: 0 }, o || {});
+    o = Object.assign({ sex: 0, weight: 0, muscle: 0, height: 0, skin: '#c58c6a', hair: '#2a1d14', eyes: '#4a3424', shirt: '#f2f2ee', pants: '#2c3440', shoes: '#f4f4f2', hat: '#1d2a44', hairStyle: 'short', shirtStyle: 'short', trim: '#f4f3ef', beard: 'none', hatOn: false, sleeve: 0 }, o || {});
     const { meta, view } = data, { pos, J, E } = shape(data, o), sk = skeleton(meta, J), n = meta.count;
     const group = new T.Group(); group.add(sk.bones[0]); group.updateMatrixWorld(true);
     const X = v => pos[v * 3], Y = v => pos[v * 3 + 1], Z = v => pos[v * 3 + 2];
@@ -220,10 +220,23 @@
       return ((X(v) - J[a]) * ax + (Y(v) - J[a + 1]) * ay + (Z(v) - J[a + 2]) * az) / L2;
     };
     const armW = v => R('upperarm', v) + R('lowerarm', v) + R('hand', v);
-    const sleeveCut = .62 + .35 * (o.sleeve || 0);
+    const foreT = (v, side) => {   // 0 at the elbow, 1 at the wrist
+      const a = bi('lowerarm01' + side) * 6, e = bi('wrist' + side) * 6, ax = J[e] - J[a], ay = J[e + 1] - J[a + 1], az = J[e + 2] - J[a + 2], L2 = ax * ax + ay * ay + az * az;
+      return ((X(v) - J[a]) * ax + (Y(v) - J[a + 1]) * ay + (Z(v) - J[a + 2]) * az) / L2;
+    };
+    // shirt styles: short sleeves, long sleeves to the wrist, or a sleeveless jersey with a scooped neck
+    const shX = Math.abs(jh('upperarm01.L', 0));
+    const sStyle = o.shirtStyle || 'short', jersey = sStyle === 'jersey';
     const fShirt = v => {
-      let f = Math.min(Y(v) - (waist - .035), (neckY + .012 + .03 * sstep(.02, .07, Math.abs(X(v))) - .02 * sstep(0, .06, Z(v) - jh('neck01', 2))) - Y(v));
-      if (armW(v) > .5) f = Math.min(f, (sleeveCut - armT(v, X(v) > 0 ? '.L' : '.R')) * .3);
+      const nz = Z(v) - jh('neck01', 2), scoop = jersey ? .07 * sstep(0, .05, nz) * sstep(.075, 0, Math.abs(X(v))) + .018 : 0;
+      let f = Math.min(Y(v) - (waist - .035), (neckY + .012 + .03 * sstep(.02, .07, Math.abs(X(v))) - .02 * sstep(0, .06, nz) - scoop) - Y(v));
+      if (jersey) f = Math.min(f, Math.max(shX - .04 - Math.abs(X(v)), (neckY - .19) - Y(v)));   // deep armholes
+      if (armW(v) > .5) {
+        const sd = X(v) > 0 ? '.L' : '.R';
+        if (jersey) f = Math.min(f, (-.02 - armT(v, sd)) * .3);
+        else if (sStyle === 'long') f = R('hand', v) > .5 ? Math.min(f, -.02) : Math.min(f, armT(v, sd) < 1 ? .1 : (.93 - foreT(v, sd)) * .25);
+        else f = Math.min(f, (.62 - armT(v, sd)) * .3);
+      }
       return f;
     };
     const fPants = v => Math.min((waist + .005) - Y(v), Y(v) - ankle);
@@ -272,7 +285,9 @@
     add(eyeG, eyeMaterial(data, o), false);
 
     // ---- clothes ----
-    add(cutShell(data, pos, nrm, fShirt, v => .005 + .007 * sstep(waist, waist + .25, Y(v)) * (1 - armW(v))), clothMaterial(o.shirt, 1400, '#333333', .82));
+    const shirtPush = v => .005 + .007 * sstep(waist, waist + .25, Y(v)) * (1 - armW(v));
+    add(cutShell(data, pos, nrm, fShirt, shirtPush), jersey ? clothMaterial(o.shirt, 520, '#555555', .6) : clothMaterial(o.shirt, 1400, '#333333', .82));
+    if (jersey) add(cutShell(data, pos, nrm, v => { const f = fShirt(v); return Math.min(f, .016 - f); }, v => shirtPush(v) + .0025), clothMaterial(o.trim || '#f4f3ef', 900, '#333333', .7), false);   // trim at the neck and armholes
     add(cutShell(data, pos, nrm, fPants, v => .008 + .006 * sstep(waist - .1, ankle, Y(v))), clothMaterial(o.pants, 700, '#111111', .9));
     add(cutShell(data, pos, nrm, fBelt, () => .014), new T.MeshStandardMaterial({ color: lin(o.belt || '#1b1714'), roughness: .45 }));
     const shoe = cutShell(data, pos, nrm, fShoe, v => .011 + .006 * sstep(.04, 0, Y(v)));

@@ -126,7 +126,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 #golferList button{min-height:58px!important;font-size:12px!important;padding:6px 2px!important;gap:3px!important;overflow:hidden;text-overflow:ellipsis}
 #golferList .dot{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)}
 #golferList .plus{font-size:24px;line-height:1;color:var(--red)}
-#custom input[type=text]{font:inherit;font-size:16px;padding:6px 10px;border-radius:10px;border:2px solid rgba(42,31,46,.15);flex:1;min-width:0}
+#custom input[type=text]{background:#fff;color:#2a1f2e;font:inherit;font-size:16px;padding:6px 10px;border-radius:10px;border:2px solid rgba(42,31,46,.15);flex:1;min-width:0}
 #custom input[type=range]{flex:1;accent-color:var(--red);min-width:0}
 #custom .seg{flex-wrap:wrap}
 #custom .seg button{padding:4px 10px!important}
@@ -134,6 +134,26 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 #pick .sheet.custom .golfers button{min-height:0;padding:5px 1px;font-size:10.5px}
 #pick .sheet.custom .golfers svg{width:24px;height:30px}
 #pick .sheet.custom h2{font-size:20px}
+/* editing a golfer: the panel docks to the left and the golfer stands, full length, in the space on the right */
+#pick.edit{justify-content:flex-start;align-items:stretch;padding-top:calc(env(safe-area-inset-top,0px) + 12px);background:linear-gradient(90deg,rgba(10,10,20,.35),rgba(10,10,20,0) 70%)}
+#pick.edit .sheet{width:min(400px,58%);display:flex;flex-direction:column;padding:14px 10px 12px;border-radius:20px;text-align:left}
+#pick.edit #stepGolfer{display:flex;flex-direction:column;min-height:0;flex:1}
+#pick.edit h2{font-size:19px}
+#pick.edit .sub{display:none}
+#pick.edit #golferList{grid-template-columns:repeat(2,minmax(0,1fr))!important;margin:10px 0 8px;max-height:132px;overflow-y:auto}
+#pick.edit #golferList button{min-height:40px!important;flex-direction:row!important;justify-content:flex-start!important;gap:6px!important;padding:4px 6px!important;white-space:nowrap}
+#pick.edit #golferList .dot{width:20px;height:20px;flex:none}
+#pick.edit #golferList svg{width:20px;height:24px}
+#pick.edit #custom{flex:1;max-height:none;margin:0 0 10px}
+#pick.edit #custom .crow{flex-direction:column;align-items:stretch;gap:4px}
+#pick.edit #custom .crow>span{width:auto}
+#pick.edit #custom .sw button{width:26px;height:26px}
+#pick.edit #custom .seg button{font-size:13px;padding:3px 9px!important}
+#pick.edit .go{font-size:16px;padding:12px 8px}
+body.editing :is(#top,#wind,#fly,#gridBtn,#aimL,#aimR,#aimU,#aimD,#hint,#meterWrap,#bottom,#pin,#tgtLbl,#boostChip,#dist,#club){visibility:hidden}
+#pick.edit{touch-action:none}
+#pick.edit .sheet{touch-action:pan-y}
+@media (min-aspect-ratio:1/1){#pick.edit .sheet{width:min(440px,45%)}}
 #custom .crow{display:flex;align-items:center;gap:10px}
 #custom .crow>span{width:74px;flex:none;font-size:13px;font-weight:600}
 #custom .seg{display:flex;gap:6px}
@@ -1595,7 +1615,7 @@ const oldBody = new T.Group(); golfer.add(oldBody);
 [...golfer.children].forEach(ch => { if (ch !== oldBody && ch !== shaft && ch !== gripM && !Object.values(HEADS).includes(ch)) oldBody.add(ch); });
 const avatarG = new T.Group(); avatarG.scale.setScalar(1 / .9144); golfer.add(avatarG);   // the body is built in metres, the course in yards
 const FACES = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [.5, 0, .5], [1 / 3, 1 / 3, 1 / 3], [.5, .5, 0]];
-const GOLFER_DEF = { name: 'Golfer', sex: 0, weight: 0, muscle: 0, height: 0, face: FACES[4], skin: '#c9946c', hair: '#2a1d14', hairStyle: 'short', beard: 'none', eyes: '#4a3424', shirt: '#f2f2ee', pants: '#2c3440', shoes: '#f4f4f2', hatOn: false, hat: '#1d2a44' };
+const GOLFER_DEF = { name: 'Golfer', sex: 0, weight: 0, muscle: 0, height: 0, face: FACES[4], skin: '#c9946c', hair: '#2a1d14', hairStyle: 'short', beard: 'none', eyes: '#4a3424', shirtStyle: 'short', shirt: '#f2f2ee', trim: '#f4f3ef', pants: '#2c3440', shoes: '#f4f4f2', hatOn: false, hat: '#1d2a44' };
 let golfers = [], golferI = 0, AVM = null;
 try { golfers = JSON.parse(localStorage.getItem('ff-golfers') || '[]'); golferI = +(localStorage.getItem('ff-golfer-i') || 0); } catch (_) {}
 if (!Array.isArray(golfers) || !golfers.length) golfers = [{ ...GOLFER_DEF, name: 'Golfer 1' }];
@@ -1665,6 +1685,21 @@ function poseAvatar(th, pt) {
     const th1 = B['finger1-2' + sd]; if (th1) th1.quaternion.setFromAxisAngle(V3X, .5);
   }
 }
+// while the golfer is being edited: stand up straight facing the camera, arms relaxed at the sides
+function poseStanding() {
+  const B = AVM.bones;
+  for (const k in B) B[k].quaternion.identity();
+  B.root.position.y = AVM.rootY; AVM.group.updateMatrixWorld(true);
+  for (const [sd, sg] of [['.L', 1], ['.R', -1]]) {
+    const hip = B['upperleg01' + sd].getWorldPosition(new T.Vector3());
+    const tgt = golfer.worldToLocal(hip); tgt.x += 0; tgt.y -= .26; tgt.z += .02;
+    const side = new T.Vector3(); AVM.group.localToWorld(side.set(sg * .2, 0, 0)); const o = AVM.group.localToWorld(new T.Vector3());
+    side.sub(o).normalize(); golfer.localToWorld(tgt); tgt.addScaledVector(side, .17);
+    PL.set(0, 0, -1).transformDirection(golfer.matrixWorld);
+    reachArm(sd, tgt, PL);
+    for (const f of [2, 3, 4, 5]) for (const k of [1, 2, 3]) { const fb = B[`finger${f}-${k}${sd}`]; if (fb) fb.quaternion.setFromAxisAngle(V3X, .25); }
+  }
+}
 const SW = { pivot: new T.Vector3(), H0: new T.Vector3(), ballL: new T.Vector3(), n: new T.Vector3(), c0: new T.Vector3(), len: 1 };
 let golferClub = CLUBS[0];
 function setGolferClub(c) {
@@ -1693,6 +1728,9 @@ function poseGolfer() {
   spine.updateMatrix(); torso.updateMatrix();
   HV.copy(SW.H0).sub(SW.pivot).applyAxisAngle(SW.n, th).add(SW.pivot);   // hands travel on the swing plane
   CV.copy(SW.c0).applyAxisAngle(SW.n, th + swing.hinge);                // club adds wrist hinge
+  const stand = !!AVM && avatarG.visible && picking && $('pick').classList.contains('edit');
+  shaft.visible = gripM.visible = !stand; for (const k in HEADS) HEADS[k].visible = !stand && k === golferClub.head;
+  if (stand) { poseStanding(); return; }
   if (AVM && avatarG.visible) poseAvatar(th, pt); else {
   [-1, 1].forEach((sx, i) => SH[i].set(sx * SHOULDER_X, .48, 0).applyMatrix4(torso.matrix).applyMatrix4(spine.matrix));
   const L1 = .34, L2 = .33;
@@ -2625,11 +2663,18 @@ function updateCamera(dt) {
   } else if (picking) {
     const [dx, dz] = aimDir(), rx = -dz, rz = dx, g = golfer.position;
     // the golfer is framed in the open space above the picker panel: centred in it and filling about 3/4 of its height
-    const sheet = $('pick').querySelector('.sheet'), top = clamp(sheet.getBoundingClientRect().top / innerHeight, .2, .9);
-    const cd = 2.05 / (.75 * top * 2 * Math.tan(camera.fov * DEG / 2));
-    pickView = top; camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * (.5 - top / 2), innerWidth, innerHeight); camera.updateProjectionMatrix();
-    tgtPos.set(g.x + rx * cd + dx * cd * .3, g.y + 1.05, g.z + rz * cd + dz * cd * .3); tgtLook.set(g.x + rx * .1, g.y + .92, g.z + rz * .1);
-    kp = 1 - Math.exp(-dt * 6);
+    const pk = $('pick'), sheet = pk.querySelector('.sheet'), R = sheet.getBoundingClientRect();
+    let cx = innerWidth / 2, cy, f;
+    if (pk.classList.contains('edit')) {
+      if (pickDrag) kp = 1;   // the golfer stands in the open strip to the right of the editing panel, facing us
+      const y0 = innerHeight * .17, y1 = innerHeight - 10; cx = (R.right + innerWidth) / 2; cy = (y0 + y1) / 2; f = .84 * (y1 - y0) / innerHeight;
+    } else { const top = clamp(R.top / innerHeight, .2, .9); cy = innerHeight * top / 2; f = .75 * top; }
+    const cd = 2.05 / (f * 2 * Math.tan(camera.fov * DEG / 2)), ed = pk.classList.contains('edit') && avatarG.visible;
+    pickView = 1; camera.setViewOffset(innerWidth, innerHeight, innerWidth / 2 - cx, innerHeight / 2 - cy, innerWidth, innerHeight); camera.updateProjectionMatrix();
+    let bx = rx + dx * (ed ? .2 : .3), bz = rz + dz * (ed ? .2 : .3); const bl = Math.hypot(bx, bz); bx /= bl; bz /= bl;
+    const sp = ed ? pickSpin : 0, ca = Math.cos(sp), sa = Math.sin(sp), fx = (bx * ca - bz * sa) * bl, fz = (bz * ca + bx * sa) * bl;   // drag beside the panel to turn around the golfer
+    tgtPos.set(g.x + fx * cd, g.y + (ed ? 1.0 : 1.05), g.z + fz * cd); tgtLook.set(g.x + rx * .1, g.y + (ed ? .98 : .92), g.z + rz * .1);
+    kp = pickDrag ? 1 : 1 - Math.exp(-dt * 6);
   } else if (state === 'address') {
     const [dx, dz] = aimDir(aimDrag ? aimDrag.camYaw : yaw), pt = isPutter();   // hold the camera still while the ring is dragged
     const lf = camLift, l2 = lf * lf, carry = CLUBS[clubI].carry;   // camLift 0 = behind the golfer, 1 = high over the shot
@@ -2712,7 +2757,7 @@ function updatePin() {
 // ================= main loop =================
 const wobbling = new Set();
 let wasWobbling = false;
-let pickView = 0;
+let pickView = 0, pickSpin = 0, pickDrag = null;
 function resize() {
   pickView = 0;
   renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight;
@@ -2815,7 +2860,7 @@ let picking = false;
   let saved = 'a'; try { saved = localStorage.getItem('ff-char') || 'a'; } catch (_) {}
   setCharacter(HASH_CHAR || saved);
   const pickEl = $('pick');
-  const step = n => { $('stepGolfer').hidden = n !== 1; $('stepCourse').hidden = n !== 2; try { sessionStorage.setItem('ff-step', n); } catch (_) {} };
+  const step = n => { $('stepGolfer').hidden = n !== 1; $('stepCourse').hidden = n !== 2; if (n !== 1) { pickEl.classList.remove('edit'); document.body.classList.remove('editing'); } try { sessionStorage.setItem('ff-step', n); } catch (_) {} };
   // ---- golfer list and editor: everything is saved on this device ----
   const SWATCH = {
     skin: ['#f6dcc8', '#eac3a3', '#dca787', '#c9946c', '#b07a55', '#96613f', '#7c4a2f', '#5e3622', '#46281a', '#2f1b12'],
@@ -2824,6 +2869,7 @@ let picking = false;
     shirt: ['#f4f3ef', '#16161a', '#cf1f2b', '#1f4fa3', '#2f8a4a', '#9fd0ef', '#e9a3b8', '#f2c230', '#6a3fa0', '#500000', '#ff7a1a'],
     pants: ['#16161a', '#2c3440', '#f4f2ee', '#c9b48a', '#6d6a64', '#2e4a7a', '#500000', '#4a5a3a'],
     shoes: ['#f4f4f2', '#16161a', '#7a4b2a', '#cf1f2b', '#1f4fa3', '#9aa0a6'],
+    trim: ['#f4f3ef', '#16161a', '#f2c230', '#cf1f2b', '#1f4fa3', '#500000', '#2f8a4a'],
     hat: ['#1d2a44', '#f4f3ef', '#16161a', '#cf1f2b', '#2f8a4a', '#500000', '#c9b48a'],
   };
   const ED = [
@@ -2835,7 +2881,9 @@ let picking = false;
     ['hairStyle', 'seg', 'Hair', [['bald', 'Bald'], ['buzz', 'Buzz'], ['short', 'Short'], ['medium', 'Medium'], ['long', 'Long'], ['bun', 'Bun']]],
     ['hair', 'sw', 'Hair colour'],
     ['beard', 'seg', 'Facial hair', [['none', 'None'], ['stubble', 'Stubble'], ['full', 'Beard']]],
-    ['eyes', 'sw', 'Eyes'], ['shirt', 'sw', 'Shirt'], ['pants', 'sw', 'Trousers'], ['shoes', 'sw', 'Shoes'],
+    ['eyes', 'sw', 'Eyes'],
+    ['shirtStyle', 'seg', 'Shirt', [['short', 'Short sleeve'], ['long', 'Long sleeve'], ['jersey', 'Jersey']]],
+    ['shirt', 'sw', 'Shirt colour'], ['trim', 'sw', 'Jersey trim'], ['pants', 'sw', 'Trousers'], ['shoes', 'sw', 'Shoes'],
     ['hatOn', 'seg', 'Cap', [[false, 'No cap'], [true, 'Cap']]], ['hat', 'sw', 'Cap colour'],
   ];
   const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -2849,7 +2897,7 @@ let picking = false;
   };
   const drawEd = () => {
     const g = cur(); g.faceI = faceI(g);
-    ed.innerHTML = ED.map(([k, kind, label, o]) => {
+    ed.innerHTML = ED.filter(([k]) => k !== 'trim' || g.shirtStyle === 'jersey').map(([k, kind, label, o]) => {
       if (kind === 'text') return `<div class="crow"><span>${label}</span><input type="text" id="ed-name" maxlength="16" value="${esc(g.name)}"></div>`;
       if (kind === 'range') return `<div class="crow"><span>${label}</span><input type="range" id="ed-${k}" data-k="${k}" min="-1" max="1" step=".05" value="${g[k]}"></div>`;
       if (kind === 'seg') return `<div class="crow"><span>${label}</span><div class="seg" data-k="${k}">${o.map(([v, t]) => `<button type="button" data-v='${JSON.stringify(v)}' class="${g[k] === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>`;
@@ -2880,6 +2928,7 @@ let picking = false;
     if (b.id === 'ed-del') { golfers.splice(golferI, 1); golferI = Math.max(0, golferI - 1); saveGolfers(); buildAvatar(); mark(); return; }
     const row = b.closest('[data-k]'); if (!row) return;
     change(row.dataset.k, JSON.parse(b.dataset.v), true);
+    if (row.dataset.k === 'shirtStyle') { drawEd(); return; }
     row.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
   });
   ed.addEventListener('input', e => {
@@ -2890,11 +2939,15 @@ let picking = false;
   const mark = () => {
     drawList(); drawEd();
     $('golferSub').hidden = !AV;
-    pickEl.querySelector('.sheet').classList.toggle('custom', charId === 'a' && !$('stepGolfer').hidden);
+    const editing = charId === 'a' && !!AV && !$('stepGolfer').hidden;
+    pickEl.querySelector('.sheet').classList.toggle('custom', editing); pickEl.classList.toggle('edit', editing); document.body.classList.toggle('editing', editing);
   };
   $('toCourse').onclick = () => { step(2); mark(); };
   $('backGolfer').onclick = () => { step(1); mark(); };
-  $('pickGo').onclick = () => { picking = false; pickEl.hidden = true; step(1); showHintOnce(); };
+  pickEl.addEventListener('pointerdown', e => { if (e.target === pickEl && pickEl.classList.contains('edit')) { pickDrag = { x: e.clientX, s: pickSpin }; pickEl.setPointerCapture(e.pointerId); } });
+  pickEl.addEventListener('pointermove', e => { if (pickDrag) pickSpin = pickDrag.s - (e.clientX - pickDrag.x) * .012; });
+  const endDrag = () => { pickDrag = null; }; pickEl.addEventListener('pointerup', endDrag); pickEl.addEventListener('pointercancel', endDrag);
+  $('pickGo').onclick = () => { picking = false; pickEl.hidden = true; document.body.classList.remove('editing'); pickEl.classList.remove('edit'); step(1); showHintOnce(); };
   const copts = [...pickEl.querySelectorAll('[data-k]')];
   copts.forEach(b => { b.classList.toggle('on', b.dataset.k === HASHP.k); b.onclick = () => { if (b.dataset.k === HASHP.k) return; location.hash = `hole-1-c${charId}-k${b.dataset.k}-p`; location.reload(); }; });
   $('mapCredit').hidden = !MAPD;
