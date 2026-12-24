@@ -33,6 +33,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 #wind svg{width:26px;height:26px;fill:#fff8ec}
 #fly{position:fixed;top:calc(env(safe-area-inset-top,0px) + 62px);right:max(10px,env(safe-area-inset-right,0px));background:var(--panel);border:1px solid rgba(255,248,236,.25);border-radius:999px;padding:8px 14px;min-height:40px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .aim{position:fixed;top:44%;width:50px;height:62px;border-radius:18px;border:1px solid rgba(255,248,236,.3);background:var(--panel);font-size:34px;line-height:1;display:grid;place-items:center;padding:0 0 4px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#lens{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 120% 95% at 50% 42%,rgba(0,0,0,0) 58%,rgba(8,14,22,.16) 82%,rgba(5,9,14,.34) 100%)}
 #hb{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .6s;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(70,0,0,.55) 80%,rgba(40,0,0,.85) 100%)}
 #boostChip{position:fixed;top:calc(env(safe-area-inset-top,0px) + 62px);left:max(10px,env(safe-area-inset-left,0px));padding:8px 14px;border-radius:999px;font-weight:700;color:#1a1620;pointer-events:none;background:linear-gradient(90deg,#ff6b6b,#ffd93d,#6bff8a,#6bd4ff,#c56bff);background-size:200% 100%;animation:rb 2.5s linear infinite;box-shadow:0 2px 10px rgba(0,0,0,.3)}
 @keyframes rb{to{background-position:200% 0}}
@@ -71,7 +72,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 #club b{font-size:16px;white-space:nowrap}
 #club small{margin-top:-4px;white-space:nowrap}
 #club .row{display:flex;gap:6px}
-#club #puttRange{width:auto;height:30px;font-size:14px;padding:0 12px;border-radius:999px;margin-top:-3px;white-space:nowrap}
+#club #puttRange,#club #shotType{width:auto;height:30px;font-size:14px;padding:0 12px;border-radius:999px;margin-top:-3px;white-space:nowrap}
 #club button{width:48px;height:40px;border-radius:12px;border:1px solid rgba(255,248,236,.3);background:rgba(255,248,236,.08);font-size:24px;line-height:1;padding:0 0 3px}
 #meterWrap{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 112px);transform:translateX(-50%);width:min(360px,calc(100vw - 32px));pointer-events:none;transition:opacity .2s}
 #meterLbl{display:flex;justify-content:space-between;font-size:13px;margin:0 6px 4px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
@@ -143,7 +144,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 </style>
 </head>
 <body>
-<canvas id="gl"></canvas>
+<canvas id="gl"></canvas><div id="lens"></div>
 <div id="top">
   <div class="chip"><span id="holeName">Hole 1 · Par 4</span><small id="holeLen">395 yd</small></div>
   <div class="chip">Shot <b id="stroke">1</b><small id="toPin">To pin 395 yd</small></div>
@@ -163,7 +164,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 <div id="bottom">
   <div id="lie" class="chip"><canvas id="lieCv" width="160" height="160"></canvas><div><span id="lieName">Tee box</span><span id="liePow">Power 100%</span></div></div>
   <div id="spin" class="chip"><canvas id="spinCv" width="136" height="136"></canvas><small id="spinTxt">Spin</small></div>
-  <div id="club" class="chip"><b id="clubName">Driver</b><small id="clubCarry">250 yd carry</small><button id="puttRange" type="button" hidden>30 ft putter</button><div class="row"><button id="clubPrev" type="button" aria-label="Previous club">‹</button><button id="clubNext" type="button" aria-label="Next club">›</button></div></div>
+  <div id="club" class="chip"><b id="clubName">Driver</b><small id="clubCarry">250 yd carry</small><button id="puttRange" type="button" hidden>30 ft putter</button><button id="shotType" type="button" hidden>Full swing ▸</button><div class="row"><button id="clubPrev" type="button" aria-label="Previous club">‹</button><button id="clubNext" type="button" aria-label="Next club">›</button></div></div>
 </div>
 <div id="dist" class="chip" hidden><b id="distNum">0</b><span> yd</span><small id="distSub">Height 0 yd</small></div>
 <div id="pin" hidden><div class="pinIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v18" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M9 4h10l-3 3.6 3 3.6H9z" fill="#e0382c"/></svg></div><small id="pinDist"></small><small id="pinElev"></small><i id="pinArrow"></i></div>
@@ -321,7 +322,7 @@ const COURSE = COURSES[HASHP.k], HOLE_N = HASHP.n, HOLE_I = HASHP.idx, HASH_CHAR
 if (HOLES[HOLE_I].fromMap && !MAP) throw new Error('map data missing');
 const HOLE = MAP ? mapHole(HOLES[HOLE_I], MAP) : HOLES[HOLE_I], PAR = HOLE.par;
 const SCORES = HASHP.scores, PAR_SO_FAR = COURSE.holes.slice(0, HOLE_N).reduce((a, i, k) => a + (k === HOLE_N - 1 || SCORES[k] != null ? HOLES[i].par : 0), 0);
-const BALL_R = 0.15, BALL_VIS = 0.047, TEE_UP = 0.028, CUP_R = 0.32;
+const BALL_R = 0.15, BALL_VIS = 0.047, TEE_UP = 0.028, CUP_R = 0.115, CUP_V = 1.55;   // cup radius (yd, drawn to match the ball) and the fastest a dead-centre putt can drop at (yd/s)
 const BOUND = HOLE.bound, EXT = HOLE.ext, TEE = { x: 0, z: 0 };
 const CUP = { x: HOLE.cup[0], z: HOLE.cup[1] };
 const GREEN = { x: HOLE.green[0], z: HOLE.green[1], rx: HOLE.green[2], rz: HOLE.green[3] };
@@ -386,8 +387,12 @@ const CLUBS = [
   { name: '9 Iron', carry: 135, launch: 28, spin: .9, len: .92, head: 'iron', bx: -.02, bite: 0.72 },
   { name: 'P Wedge', carry: 110, launch: 33, spin: 1, wedge: 1, len: .9, head: 'iron', bx: -.03, bite: 0.9 },
   { name: 'S Wedge', carry: 80, launch: 42, spin: 1.1, wedge: 1, len: .9, head: 'iron', bx: -.03, bite: 1 },
+  // partial wedge swings around the green: a pitch flies softly and checks, a chip pops low and runs out like a putt
+  { name: 'Pitch', carry: 45, launch: 38, spin: .85, wedge: 1, len: .9, head: 'iron', bx: -.03, bite: .75, swingK: .55, short: 1 },
+  { name: 'Chip', carry: 22, launch: 20, spin: .35, wedge: 1, len: .88, head: 'iron', bx: -.03, bite: .15, swingK: .32, short: 1 },
   { name: 'Putter', carry: 30, putter: 1, len: .86, head: 'putter', bx: .02 },
 ];
+const SW_I = CLUBS.findIndex(c => c.name === 'S Wedge');
 const TYPES = [
   { cap: '#b3261b', spot: '#f3ead8', flat: .62 },          // fly agaric
   { cap: '#7a4a26', spot: null, flat: .55 },               // porcini
@@ -704,8 +709,33 @@ function paintGround() {
 
 // ================= mushrooms (placement) =================
 const CELL = 16, grid = new Map(), EMPTY = [];
+// Only the Mushroom Forest is mushroom-themed. The replica courses get the trees that grow there, with their own
+// collision shape: a trunk, and a crown (cone or dome) from the crown base up. rk scales the mapped radius, hr is height / crown radius.
+const REPLICA = !!MAPD;
+const SPECIES = {
+  cypress: { form: 'pads', rk: 1.05, hr: 2.1, base: .38, leaf: '#2b4a2a', bark: '#5a4a3c', tex: 'scale' },     // Monterey cypress, flat-topped and wind-swept
+  pine:    { form: 'crown', rk: .8, hr: 3.6, base: .62, leaf: '#3c5a2c', bark: '#6b4c36', tex: 'needle' },     // Monterey pine, tall bare trunk
+  oak:     { form: 'dome', rk: 1.15, hr: 1.55, base: .3, leaf: '#4b5a2c', bark: '#4f4338', tex: 'leaf' },       // coast live oak, broad and low
+  sycamore:{ form: 'dome', rk: .95, hr: 2.3, base: .34, leaf: '#6d8a3a', bark: '#bfb39b', tex: 'leaf' },       // western sycamore, pale bark
+  spruce:  { form: 'cone', rk: .55, hr: 5.2, base: .1, leaf: '#2c4636', bark: '#4b3a2e', tex: 'needle' },     // Engelmann spruce / Douglas fir
+  aspen:   { form: 'oval', rk: .6, hr: 4.4, base: .4, leaf: '#8fa43e', bark: '#e4e0d2', tex: 'leaf' },        // quaking aspen, white bark
+  maple:   { form: 'dome', rk: 1, hr: 2.2, base: .32, leaf: '#4f7a2e', bark: '#55473a', tex: 'leaf' },         // bigleaf maple / oak, Oregon
+  sage:    { form: 'bush', rk: .35, hr: 1.4, base: 0, leaf: '#8c9a72', bark: '#6b6150', tex: 'leaf' },         // sagebrush and scrub
+};
+const FLORA = { pebble: [['cypress', .6], ['pine', .4]], journey: [['oak', .72], ['sycamore', .2], ['sage', .08]], tuhaye: [['aspen', .42], ['spruce', .43], ['sage', .15]], heron: [['spruce', .58], ['maple', .42]] }[HASHP.k] || [['oak', 1]];
+function pickSpecies() { let r = rnd(); for (const [k, w] of FLORA) { if ((r -= w) <= 0) return k; } return FLORA[0][0]; }
 const gkey = (i, j) => i * 100003 + j;
+function addTree(x, z, R, collide = true, y0 = null, kind = pickSpecies()) {
+  const S = SPECIES[kind], g = y0 ?? H(x, z), cr = Math.min(R, 6.5) * S.rk * rr(.85, 1.15), ht = cr * S.hr * rr(.85, 1.2);
+  const m = { x, z, R: cr, tree: kind, type: -1, y0: g, ht, cy: g + ht * S.base, ch: ht * (1 - S.base), sr: Math.max(.1, cr * .07), rot: rr(0, 6.283), lean: rr(-.06, .06), spots: [], wob: 0, phase: rr(0, 6), collide };
+  shrooms.push(m);
+  if (collide) for (let i = Math.floor((x - cr - 1) / CELL); i <= Math.floor((x + cr + 1) / CELL); i++)
+    for (let j = Math.floor((z - cr - 1) / CELL); j <= Math.floor((z + cr + 1) / CELL); j++) {
+      const k = gkey(i, j); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(m);
+    }
+}
 function addShroom(x, z, R, type, collide = true, sh = null, y0 = null) {
+  if (REPLICA) return addTree(x, z, R, collide, y0);
   const T0 = TYPES[type], g = y0 ?? H(x, z);
   const spots = [];
   // spots are [radius on the cap 0-1, angle, size]: fly agarics get many small warts thick in the middle, glow caps a few big spots
@@ -740,7 +770,14 @@ for (let tries = 0, n = 0; tries < 5000 && n < HOLE.nShrooms; tries++) {
   if (shrooms.some(m => Math.hypot(m.x - x, m.z - z) < (m.R + R) * 0.9)) continue;
   addShroom(x, z, R, rnd() < .45 ? 0 : rnd() * 4 | 0); n++;
 }
-if (MAPD) for (let i = 0; i < 60; i++) {   // giants on the land beyond the hole
+if (MAPD) for (let i = 0, n = 0; i < 4000 && n < 520; i++) {   // woods and treelines on the land beyond the hole
+  const a = rr(0, 6.283), d = rr(60, 700), x = (EXT.x0 + EXT.x1) / 2 + Math.cos(a) * d, z = (EXT.z0 + EXT.z1) / 2 + Math.sin(a) * d * 1.3;
+  if (x > EXT.x0 - 4 && x < EXT.x1 + 4 && z > EXT.z0 - 4 && z < EXT.z1 + 4) continue;
+  const gy = H(x, z); if (gy < WATER_Y + 1.5 || (MAPD.M.city)) continue;
+  if (HASHP.k === 'pebble' && MAPD.ocean(x, z)) continue;
+  addTree(x, z, rr(2.6, 5.5), false, gy); n++;
+}
+if (MAPD && 0) for (let i = 0; i < 60; i++) {
   const a = rr(0, 6.283), d = rr(150, 650), x = (EXT.x0 + EXT.x1) / 2 + Math.cos(a) * d, z = (EXT.z0 + EXT.z1) / 2 + Math.sin(a) * d * 1.3, R = rr(10, 28);
   if (x > EXT.x0 - R && x < EXT.x1 + R && z > EXT.z0 - R && z < EXT.z1 + R) continue;
   const gy = H(x, z); if (gy < WATER_Y + 1) continue;
@@ -751,8 +788,37 @@ for (let i = 0; i < (MAPD ? 0 : 90); i++) { // giants on the horizon
   if (x > EXT.x0 - R && x < EXT.x1 + R && z > EXT.z0 - R && z < EXT.z1 + R) continue;
   addShroom(x, z, R, rnd() < .5 ? 0 : rnd() * 4 | 0, false, R * rr(1.3, 2.3), EDGE_Y);
 }
-addShroom(TEE.x - 5, TEE.z - 3.6, .35, 0, false, .3);
-addShroom(TEE.x + 5, TEE.z - 3.6, .35, 0, false, .3);
+if (!REPLICA) { addShroom(TEE.x - 5, TEE.z - 3.6, .35, 0, false, .3); addShroom(TEE.x + 5, TEE.z - 3.6, .35, 0, false, .3); }
+
+// ================= water =================
+// a rippled normal map that drifts two ways at once, so lakes and the sea mirror the sky with moving glints
+const waterNrm = (() => {
+  const N = 256, hgt = new Float32Array(N * N);
+  for (let k = 0; k < 70; k++) { const fx = (1 + rnd() * 9 | 0), fz = (1 + rnd() * 9 | 0), ph = rr(0, 6.283), am = 1 / Math.hypot(fx, fz); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) hgt[j * N + i] += am * Math.sin((i * fx + j * fz) / N * 6.283 * (rnd() < .5 ? 1 : 1) + ph); }
+  return canvasTex(N, N, (g) => {
+    const im = g.createImageData(N, N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const dx = hgt[j * N + (i + 1) % N] - hgt[j * N + (i + N - 1) % N], dz = hgt[((j + 1) % N) * N + i] - hgt[((j + N - 1) % N) * N + i], k = (j * N + i) * 4, s2 = 2.2;
+      const nx = -dx * s2, ny = -dz * s2, l = Math.hypot(nx, ny, 1);
+      im.data[k] = (nx / l * .5 + .5) * 255; im.data[k + 1] = (ny / l * .5 + .5) * 255; im.data[k + 2] = (1 / l * .5 + .5) * 255; im.data[k + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+  }, false, true);
+})();
+const waterMats = [];
+function waterMat(c, op) {
+  const m = new T.MeshStandardMaterial({ color: lin(c), roughness: .06, metalness: .35, envMapIntensity: 1.5, normalMap: waterNrm, normalScale: new T.Vector2(.35, .35), transparent: op < 1, opacity: op });
+  m.onBeforeCompile = sh => {   // second, crossing ripple layer
+    sh.uniforms.uTime = timeU0;   // ripples are laid out in world yards, one tile per ~22 yd, whatever the mesh's own UVs
+    sh.vertexShader = 'varying vec2 vWxz;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWxz = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    sh.fragmentShader = 'uniform float uTime; varying vec2 vWxz;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `vec3 mapN = texture2D(normalMap, vWxz * .045 + vec2(uTime * .012, uTime * .007)).xyz * 2.0 - 1.0;
+      vec3 mapN2 = texture2D(normalMap, vWxz * .077 + vec2(-uTime * .009, uTime * .013)).xyz * 2.0 - 1.0;
+      mapN = normalize(vec3((mapN.xy + mapN2.xy) * normalScale, 1.0));
+      normal = perturbNormal2Arb(-vViewPosition, normal, mapN, faceDirection);`);
+  };
+  waterMats.push(m); return m;
+}
+const timeU0 = { value: 0 };
 
 // ================= ground mesh =================
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
@@ -827,19 +893,31 @@ terrainMat.onBeforeCompile = sh => {
   }
   if (MAPD) {   // the Pacific out to the horizon, and the far shore of the bay
     const inland = MAPD.M.city || MAPD.M.inland;
-    const sea = new T.Mesh(new T.CircleGeometry(6000, 96).rotateX(-Math.PI / 2), inland ? new T.MeshStandardMaterial({ color: lin('#6f6a44'), roughness: 1, envMapIntensity: .4 }) : new T.MeshStandardMaterial({ color: lin('#1d4656'), roughness: .12, metalness: .2, envMapIntensity: 1.2 }));
+    const sea = new T.Mesh(new T.CircleGeometry(6000, 96).rotateX(-Math.PI / 2), inland ? new T.MeshStandardMaterial({ color: lin('#55603a'), roughness: 1, envMapIntensity: .4 }) : waterMat('#123c4c', 1));
     sea.position.y = inland ? WATER_Y + 2.4 : WATER_Y; sea.receiveShadow = true; scene.add(sea);
-    const hillM = new T.MeshStandardMaterial({ color: lin('#3c4a2c'), roughness: 1, flatShading: true });
-    for (let k = 0; k < 14; k++) {
-      const a = -.35 + k * .2 + rr(-.05, .05), d = rr(2400, 3200), hgt = MAPD.M.mountains ? rr(420, 900) : rr(90, 260), hill = new T.Mesh(new T.ConeGeometry(rr(500, 900), hgt, 9, 3), hillM);
-      hill.position.set(Math.sin(a) * d * -1, WATER_Y + hgt / 2 - 20, -Math.cos(a) * d); hill.scale.z = .5; hill.rotation.y = a; scene.add(hill);
-    }
+    // distant ridgelines all round: layered, noise-shaped hills (mountains at Tuhaye) that fade into the haze
+    const mtn = !!MAPD.M.mountains, cx = (EXT.x0 + EXT.x1) / 2, cz = (EXT.z0 + EXT.z1) / 2, NA = 240, rings = [1150, 1400, 1750, 2200, 2800, 3500];
+    const harm = Array.from({ length: 34 }, (_, k) => [k + 2, rr(0, 6.283), 1 / (k + 2) ** (mtn ? .75 : .95)]);
+    const ridge = (a, j) => { let n = 0; for (const [k, ph, am] of harm) n += am * Math.sin(k * a + ph + j * .7 * (k % 3)); return n; };
+    const peak = mtn ? 620 : 170, pos = [], colr = [], idx = [];
+    const lo = lin(mtn ? '#4c5a38' : '#4b5a33'), hi = lin(mtn ? '#7d786a' : '#5e6a3e'), cc = new T.Color();
+    rings.forEach((r, j) => {
+      for (let i = 0; i <= NA; i++) {
+        const a = i / NA * 6.283, env = j === 0 ? 0 : Math.min(1, j / 2.2) * (1 - .15 * (j === rings.length - 1));
+        const hgt = Math.max(0, peak * env * (.55 + .9 * Math.abs(ridge(a, j)) + .25 * Math.sin(a * 3 + j)));
+        pos.push(cx + Math.cos(a) * r, WATER_Y - 6 + hgt, cz + Math.sin(a) * r * 1.1);
+        cc.copy(lo).lerp(hi, clamp(hgt / (peak * 1.4), 0, 1)); colr.push(cc.r, cc.g, cc.b);
+      }
+    });
+    for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i, b = a + NA + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    const rg = new T.BufferGeometry(); rg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); rg.setAttribute('color', new T.Float32BufferAttribute(colr, 3)); rg.setIndex(idx); rg.computeVertexNormals();
+    scene.add(new T.Mesh(rg, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: .5 })));
   }
-  const water = new T.Mesh(wg, new T.MeshStandardMaterial({ color: lin('#1c3434'), roughness: .05, metalness: .25, transparent: true, opacity: .93, envMapIntensity: 1.3 }));
+  const water = new T.Mesh(wg, waterMat('#1c3434', .93));
   water.scale.set(POND.rx * 1.36, 1, POND.rz * 1.36); water.position.set(POND.x, WATER_Y, POND.z); if (!MAPD) scene.add(water);
   if (MAPD && MAPD.blds.length) buildTown();
   if (MAPD && MAPD.P.water.length) {   // creeks and ponds: water surface a little below the banks
-    const wm = new T.MeshStandardMaterial({ color: lin('#2b5262'), roughness: .1, metalness: .2, envMapIntensity: 1.2, transparent: true, opacity: .9 });
+    const wm = waterMat(HASHP.k === 'heron' ? '#24404a' : '#2b5262', .92);
     for (const q of MAPD.P.water) {
       const shp = new T.Shape(q.p.map(([x, z]) => new T.Vector2(x, -z))), wg2 = new T.ShapeGeometry(shp).rotateX(-Math.PI / 2);
       const m = new T.Mesh(wg2, wm); let lo = 1e9; for (const [x, z] of q.p) lo = Math.min(lo, H(x, z)); m.position.y = lo + .05; scene.add(m);
@@ -1027,6 +1105,7 @@ function markShroomsDirty() { capMeshes.forEach(c => { c.instanceMatrix.needsUpd
   let si = 0;
   byKind.forEach(list => list.forEach((m, ci) => { m.ci = ci; }));
   shrooms.forEach(m => {
+    if (m.tree) return;
     const Ty = TYPES[m.type];
     m.si = si; si += m.spots.length;
     capMeshes[m.type].setColorAt(m.ci, col.setRGB(1, 1, 1).offsetHSL(rr(-.012, .012), rr(-.06, .02), rr(-.06, .03)));
@@ -1089,8 +1168,123 @@ function buildGrass(cx, cz) {
   grassN = n; grass.count = Math.floor(n * (typeof QUALITY !== 'undefined' ? QUALITY[qLevel].grass : 1)); grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
 }
 
+// ================= trees (replica courses) =================
+// Each species is built once from bark cylinders and alpha-cut foliage cards, in units of its crown radius, then
+// instanced. Card normals point out from the crown centre so a crown shades as one soft mass, and vertex colours
+// darken its inside and underside (ambient occlusion). Trees beyond the hole use a lighter version with no shadow.
+const treeMeshes = [];
+if (REPLICA) {
+  const foliageTex = {}, barkTex = {};
+  const leafCard = (kind) => canvasTex(256, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const C = 128, shade = () => { const v = rr(.5, 1); return `rgb(${(v * 235) | 0},${(v * 245) | 0},${(v * 215) | 0})`; };
+    // a dense, shadowed core under the leaves, so the card keeps its coverage in the smaller mipmaps seen from afar
+    for (let k = 0; k < 16; k++) { const a = rr(0, 6.283), r = rr(0, 70), x = C + Math.cos(a) * r, y = C + Math.sin(a) * r, rad = rr(22, 40), gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, 'rgba(95,100,80,1)'); gr.addColorStop(.75, 'rgba(110,118,92,.95)'); gr.addColorStop(1, 'rgba(110,118,92,0)'); g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+    if (kind === 'needle') {
+      for (let k = 0; k < 9; k++) {   // twigs with needle sprays
+        const a = rr(0, 6.283), L = rr(60, 118), x1 = C + Math.cos(a) * L, y1 = C + Math.sin(a) * L;
+        g.strokeStyle = 'rgba(70,55,40,1)'; g.lineWidth = 2; g.beginPath(); g.moveTo(C, C); g.lineTo(x1, y1); g.stroke();
+        for (let t = .15; t < 1; t += .035) {
+          const px = C + (x1 - C) * t, py = C + (y1 - C) * t, nl = rr(10, 22) * (1.1 - t * .5);
+          for (const sd of [-1, 1]) { const b = a + sd * rr(.6, 1.1); g.strokeStyle = shade(); g.lineWidth = rr(1.2, 2); g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(b) * nl, py + Math.sin(b) * nl); g.stroke(); }
+        }
+      }
+    } else if (kind === 'scale') {
+      for (let k = 0; k < 900; k++) { const r = 108 * Math.sqrt(rnd()), a = rr(0, 6.283); g.fillStyle = shade(); g.beginPath(); g.ellipse(C + Math.cos(a) * r, C + Math.sin(a) * r * .8, rr(3, 7), rr(2, 4), rr(0, 3), 0, 7); g.fill(); }
+    } else {
+      for (let k = 0; k < 9; k++) { const a = rr(0, 6.283), L = rr(40, 100); g.strokeStyle = 'rgba(80,65,45,1)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(C, C); g.lineTo(C + Math.cos(a) * L, C + Math.sin(a) * L); g.stroke(); }
+      for (let k = 0; k < 230; k++) {   // leaves: pointed ovals with a midrib
+        const r = 112 * Math.sqrt(rnd()), a = rr(0, 6.283), x = C + Math.cos(a) * r, y = C + Math.sin(a) * r, L = rr(9, 16), ang = rr(0, 6.283);
+        g.save(); g.translate(x, y); g.rotate(ang); g.fillStyle = shade();
+        g.beginPath(); g.moveTo(-L, 0); g.quadraticCurveTo(0, -L * .45, L, 0); g.quadraticCurveTo(0, L * .45, -L, 0); g.fill();
+        g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = .8; g.beginPath(); g.moveTo(-L, 0); g.lineTo(L, 0); g.stroke(); g.restore();
+      }
+    }
+  });
+  const bark = (col, aspen) => canvasTex(128, 256, (g, w, h) => {
+    g.fillStyle = col; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 500; k++) { const x = rr(0, w); g.strokeStyle = `rgba(${rnd() < .6 ? '0,0,0' : '255,255,255'},${rr(.06, .2)})`; g.lineWidth = rr(1, 4); g.beginPath(); g.moveTo(x, rr(0, h)); g.lineTo(x + rr(-3, 3), rr(0, h)); g.stroke(); }
+    if (aspen) for (let k = 0; k < 40; k++) { g.fillStyle = 'rgba(30,25,20,.75)'; g.beginPath(); g.ellipse(rr(0, w), rr(0, h), rr(4, 10), rr(1.5, 3), 0, 0, 7); g.fill(); }
+  }, true, true);
+  const build = (S, nCards) => {   // -> { bark: geometry, leaves: geometry } in crown-radius units, height S.hr
+    const Hh = S.hr, yb = S.base * Hh, B = { p: [], n: [], u: [], c: [] }, L = { p: [], n: [], u: [], c: [] };
+    const tri = (G, a, b, c, na, nb, nc, ua, ub, uc, ca, cb, cc) => { G.p.push(...a, ...b, ...c); G.n.push(...na, ...nb, ...nc); G.u.push(...ua, ...ub, ...uc); G.c.push(ca, ca, ca, cb, cb, cb, cc, cc, cc); };
+    const limb = (a, b, ra, rb) => {   // tapered bark cylinder from a to b
+      const d = new T.Vector3(...b).sub(new T.Vector3(...a)), len = d.length(); d.normalize();
+      const s = new T.Vector3(1, 0, 0); if (Math.abs(d.x) > .9) s.set(0, 0, 1); const e1 = new T.Vector3().crossVectors(d, s).normalize(), e2 = new T.Vector3().crossVectors(d, e1);
+      const N = 7, ring = (c, r, k) => Array.from({ length: N + 1 }, (_, i) => { const t = i / N * 6.283, o = e1.clone().multiplyScalar(Math.cos(t)).addScaledVector(e2, Math.sin(t)); return { p: [c[0] + o.x * r, c[1] + o.y * r, c[2] + o.z * r], n: [o.x, o.y, o.z], u: [i / N, k * len * 3] }; });
+      const A = ring(a, ra, 0), Bq = ring(b, rb, 1), ao0 = clamp(.55 + a[1] / Hh, .5, 1), ao1 = clamp(.55 + b[1] / Hh, .5, 1);
+      for (let i = 0; i < N; i++) { tri(B, A[i].p, Bq[i].p, A[i + 1].p, A[i].n, Bq[i].n, A[i + 1].n, A[i].u, Bq[i].u, A[i + 1].u, ao0, ao1, ao0); tri(B, A[i + 1].p, Bq[i].p, Bq[i + 1].p, A[i + 1].n, Bq[i].n, Bq[i + 1].n, A[i + 1].u, Bq[i].u, Bq[i + 1].u, ao0, ao1, ao1); }
+    };
+    const card = (c, size, ctr, droop) => {   // one foliage card at c, shaded as if on a sphere around ctr
+      const nrm = new T.Vector3(c[0] - ctr[0], (c[1] - ctr[1]) * 1.3 + .35, c[2] - ctr[2]).normalize();
+      const a = rr(0, 6.283), tilt = droop ?? rr(-.9, .9), u = new T.Vector3(Math.cos(a), 0, Math.sin(a)), v = new T.Vector3(-Math.sin(a) * Math.cos(tilt), Math.sin(tilt), Math.cos(a) * Math.cos(tilt));
+      u.multiplyScalar(size); v.multiplyScalar(size);
+      const P = (su, sv) => [c[0] + u.x * su + v.x * sv, c[1] + u.y * su + v.y * sv, c[2] + u.z * su + v.z * sv], nn = [nrm.x, nrm.y, nrm.z];
+      const depth = Math.hypot(c[0] - ctr[0], c[2] - ctr[2]), ao = clamp(.42 + .5 * depth + .35 * (c[1] - yb) / (Hh - yb + .01), .4, 1.15);
+      const p00 = P(-1, -1), p10 = P(1, -1), p11 = P(1, 1), p01 = P(-1, 1);
+      tri(L, p00, p10, p11, nn, nn, nn, [0, 0], [1, 0], [1, 1], ao, ao, ao); tri(L, p00, p11, p01, nn, nn, nn, [0, 0], [1, 1], [0, 1], ao, ao, ao);
+    };
+    const ctr = [0, (yb + Hh) / 2, 0];
+    if (S.form !== 'bush') limb([0, -.3, 0], [0, S.form === 'cone' ? Hh * .97 : S.form === 'crown' ? Hh * .8 : yb + (Hh - yb) * .45, 0], .075, .025);
+    if (S.form === 'cone') {
+      for (let k = 0; k < nCards; k++) {
+        const t = rnd() ** .8, y = yb + (Hh - yb) * t, rad = (1 - t) ** .95 * (.35 + .65 * Math.sqrt(rnd())), a = rr(0, 6.283);
+        card([Math.cos(a) * rad, y, Math.sin(a) * rad], (.32 + .25 * (1 - t)) * (nCards < 60 ? 1.3 : 1), [0, y + .2, 0], rr(-.5, -.15));
+      }
+    } else if (S.form === 'pads') {   // cypress: wind-swept horizontal pads on crooked limbs, flat top
+      const pads = Array.from({ length: 6 }, (_, i) => { const a = rr(0, 6.283), r = i ? rr(.25, .7) : 0, y = yb + (Hh - yb) * (i ? rr(.1, .85) : .9); return [Math.cos(a) * r, y, Math.sin(a) * r, i ? rr(.4, .6) : .65]; });
+      for (const [px, py, pz] of pads) limb([0, py * .55, 0], [px * .8, py - .05, pz * .8], .04, .018);
+      for (let k = 0; k < nCards; k++) { const [px, py, pz, pr] = pads[k % pads.length], a = rr(0, 6.283), r = pr * Math.sqrt(rnd()); card([px + Math.cos(a) * r, py + rr(-.08, .1), pz + Math.sin(a) * r], .3, ctr, rr(-.25, .25)); }
+    } else {   // dome, oval, crown, bush: a crown of overlapping clumps
+      const nc = S.form === 'bush' ? 4 : 8, ry = (Hh - yb) / 2, clumps = [];
+      for (let i = 0; i < nc; i++) { const a = rr(0, 6.283), r = i ? rr(.35, .7) : 0, y = ctr[1] + (i ? rr(-.45, .5) : .1) * ry; clumps.push([Math.cos(a) * r, y, Math.sin(a) * r, i ? rr(.38, .55) : .6]); }
+      if (S.form !== 'bush') for (const [cx, cy, cz] of clumps.slice(1)) limb([0, yb + (cy - yb) * .3, 0], [cx * .7, cy - .1, cz * .7], .035, .015);
+      for (let k = 0; k < nCards; k++) {
+        const [cx, cy, cz, cr] = clumps[k % nc], d = new T.Vector3(rnd() - .5, rnd() - .5, rnd() - .5).normalize().multiplyScalar(cr * (.6 + .4 * rnd()));
+        card([cx + d.x, cy + d.y * ry / 1.2, cz + d.z], (S.form === 'bush' ? .22 : .3) * (nCards < 60 ? 1.3 : 1), ctr);
+      }
+    }
+    const mk = G => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(G.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(G.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(G.u, 2)); g.setAttribute('color', new T.Float32BufferAttribute(G.c, 3)); return g; };
+    return { bark: B.p.length ? mk(B) : null, leaves: mk(L) };
+  };
+  const swayU = { value: 0 };
+  const sway = m => { m.onBeforeCompile = sh => { sh.uniforms.uTime = timeU; sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+    float sw = (sin(uTime * 1.1 + ip.x * .13 + ip.z * .07) * .03 + sin(uTime * 2.7 + ip.z * .5 + position.x * 3.0) * .012) * max(0.0, position.y);
+    transformed.x += sw; transformed.z += sw * .6;`); }; };
+  for (const kind of Object.keys(SPECIES)) {
+    const list = shrooms.filter(m => m.tree === kind); if (!list.length) continue;
+    const S = SPECIES[kind];
+    foliageTex[S.tex] = foliageTex[S.tex] || leafCard(S.tex);
+    const bt = barkTex[kind] = bark(S.bark, kind === 'aspen' || kind === 'sycamore');
+    for (const far of [false, true]) {
+      const set = list.filter(m => !m.collide === far); if (!set.length) continue;
+      const G = build(S, far ? 46 : S.form === 'bush' ? 40 : 110);
+      const lm = new T.MeshStandardMaterial({ map: foliageTex[S.tex], color: lin(S.leaf), vertexColors: true, alphaTest: .36, side: T.DoubleSide, roughness: .82, envMapIntensity: .7 });
+      sway(lm);
+      const leaves = new T.InstancedMesh(G.leaves, lm, set.length);
+      leaves.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: foliageTex[S.tex], alphaTest: .36 });
+      const trunk = G.bark ? new T.InstancedMesh(G.bark, new T.MeshStandardMaterial({ map: bt, vertexColors: true, roughness: .92, envMapIntensity: .5 }), set.length) : null;
+      set.forEach((m, i) => {
+        dummy.position.set(m.x, m.y0 - .15, m.z); dummy.rotation.set(m.lean, m.rot, m.lean * .6); dummy.scale.set(m.R, m.ht / S.hr, m.R); dummy.updateMatrix();
+        leaves.setMatrixAt(i, dummy.matrix); if (trunk) trunk.setMatrixAt(i, dummy.matrix);
+        leaves.setColorAt(i, col.setRGB(1, 1, 1).offsetHSL(rr(-.025, .025), rr(-.12, .08), rr(-.08, .06)));
+      });
+      for (const mm of [leaves, trunk]) if (mm) { mm.castShadow = !far; mm.receiveShadow = true; scene.add(mm); treeMeshes.push(mm); }
+    }
+  }
+  // tee markers: painted balls in place of the forest's little mushrooms
+  const tmM = new T.MeshStandardMaterial({ color: lin({ pebble: '#f2f0ea', journey: '#1f4fa8', tuhaye: '#2a2a2a', heron: '#1f4fa8' }[HASHP.k] || '#ffffff'), roughness: .35 });
+  for (const sx of [-5, 5]) { const tm = new T.Mesh(new T.SphereGeometry(.09, 16, 12), tmM); tm.position.set(TEE.x + sx, H(TEE.x + sx, TEE.z - 3.6) + .07, TEE.z - 3.6); tm.castShadow = true; scene.add(tm); }
+}
+
 // ================= ball, tee, flag, aim markers =================
-const ballMesh = new T.Mesh(new T.SphereGeometry(BALL_VIS, 24, 16), new T.MeshStandardMaterial({ color: lin('#ffffff'), roughness: .32, metalness: 0, envMapIntensity: 1 }));
+const dimples = canvasTex(256, 128, (g, w, h) => {   // a dimpled cover catches the light like a real ball
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+  for (let j = 0; j < 16; j++) for (let i = 0; i < 34; i++) { const x = (i + (j % 2) * .5) * w / 34, y = (j + .5) * h / 16, gr = g.createRadialGradient(x, y, 0, x, y, 3.6); gr.addColorStop(0, '#9a9a9a'); gr.addColorStop(1, '#ffffff'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 3.6, 0, 7); g.fill(); }
+}, false, true);
+const ballMesh = new T.Mesh(new T.SphereGeometry(BALL_VIS, 36, 24), new T.MeshPhysicalMaterial({ color: lin('#fbfbf8'), roughness: .38, clearcoat: .6, clearcoatRoughness: .25, bumpMap: dimples, bumpScale: .0025, envMapIntensity: 1 }));
 ballMesh.castShadow = true; scene.add(ballMesh);
 const contactTex = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,.75)'); gr.addColorStop(.5, 'rgba(0,0,0,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }, false);
 const contact = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: contactTex, transparent: true, depthWrite: false }));
@@ -1103,7 +1297,15 @@ const trail = new T.Line(trailGeo, new T.LineBasicMaterial({ color: 0xffffff, tr
 trail.frustumCulled = false; scene.add(trail);
 let trailN = 0;
 let cupH = H(CUP.x, CUP.z);
-const cupMesh = new T.Mesh(new T.CircleGeometry(CUP_R * .55, 32), new T.MeshBasicMaterial({ color: 0x0b0d08 }));
+// the cup seen from above: a crisp cut edge of soil, the white liner's lip falling away into shadow
+const cupTex = canvasTex(256, 256, (g, w) => {
+  const C = w / 2, r = C - 2;
+  g.fillStyle = '#4a3a26'; g.beginPath(); g.arc(C, C, r, 0, 7); g.fill();
+  const gr = g.createRadialGradient(C - r * .12, C - r * .18, 0, C, C, r * .93); gr.addColorStop(0, '#050604'); gr.addColorStop(.62, '#0b0c09'); gr.addColorStop(.8, '#5d5d58'); gr.addColorStop(.9, '#efefe9'); gr.addColorStop(1, '#ffffff');
+  g.fillStyle = gr; g.beginPath(); g.arc(C, C, r * .93, 0, 7); g.fill();
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.ellipse(C, C + r * .2, r * .8, r * .7, 0, 0, 7); g.fill();
+});
+const cupMesh = new T.Mesh(new T.CircleGeometry(CUP_R * 1.06, 48), new T.MeshBasicMaterial({ map: cupTex, transparent: true }));
 cupMesh.position.set(CUP.x, cupH + .006, CUP.z); cupMesh.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), normalAt(CUP.x, CUP.z, new T.Vector3())); scene.add(cupMesh);
 const pole = new T.Mesh(new T.CylinderGeometry(.012, .012, 2.4, 8), new T.MeshStandardMaterial({ color: lin('#f0ede6'), roughness: .4 }));
 pole.position.set(CUP.x, cupH + 1.2, CUP.z); pole.castShadow = true; scene.add(pole);
@@ -1487,7 +1689,7 @@ function placeGolfer() {
 }
 const ease = t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
 function startBackswing(p) {
-  const pt = golferClub.putter;
+  const pt = golferClub.putter; p *= golferClub.swingK || 1;
   swing.thTop = (pt ? 4 + 22 * p : 35 + 115 * p) * DEG; swing.hingeTop = pt ? 0 : 85 * DEG * clamp(p * 1.6, 0, 1);
   swing.thFin = pt ? swing.thTop * 1.15 : (60 + 150 * p) * DEG; swing.hingeFin = pt ? 0 : 55 * DEG;
   swing.from = swing.th; swing.phase = 'back'; swing.t = 0;
@@ -1761,6 +1963,7 @@ const sfx = {
   hit: p => { noise(.07, .3 + p * .3, 4000); tone(800, 160, .1, 'triangle', .2 + p * .2); },
   putt: () => tone(1300, 900, .05, 'triangle', .2),
   land: (v, s) => noise(.12, Math.min(.35, .05 + v * .3), s === 'sand' ? 600 : 1500),
+  thock: v => { if (performance.now() - boingT < 120) return; boingT = performance.now(); tone(220, 90, .09, 'triangle', Math.min(.3, .08 + v * .3)); noise(.12, Math.min(.25, .05 + v * .25), 2600); },
   boing: v => { if (performance.now() - boingT < 120) return; boingT = performance.now(); tone(150, 420 + v * 250, .25, 'sine', Math.min(.3, .1 + v * .3)); },
   cup: () => { tone(500, 260, .12, 'triangle', .3); tone(660, 660, .12, 'sine', .2, .18); tone(880, 880, .18, 'sine', .2, .3); tone(1320, 1320, .3, 'sine', .18, .44); },
   splash: () => noise(.6, .5, 900),
@@ -1805,6 +2008,7 @@ function elevText() { const dh = Math.round((cupH - ball.y) * 3); return Math.ab
 
 function powRange(l, club) {
   if (club.putter) return [1, 1];
+  if (club.short) { const [a, b] = SURF[l].pow; return [Math.min(1, .5 + a * .5), Math.min(1, .5 + b * .5)]; }   // half the lie's penalty on a soft swing
   if (l === 'sand' && club.wedge) return [.75, .85];
   return SURF[l].pow;
 }
@@ -1834,6 +2038,7 @@ function updateClubUI() {
   aimDist = null;
   ui.clubCarry.textContent = `${c.carry} yd max`; ui.clubCarry.hidden = !!c.putter;
   $('puttRange').hidden = !c.putter; $('puttRange').textContent = `${Math.round(PUTTER.carry * 3)} ft putter`;
+  $('shotType').hidden = !c.wedge; $('shotType').textContent = c.short ? `${c.name} shot ▸` : 'Full swing ▸';
 
   setGolferClub(c);
   spinEl.classList.toggle('off', !!c.putter);
@@ -2039,6 +2244,10 @@ function cycleClub(d) {
   updateClubUI(); showHintOnce();
 }
 $('clubPrev').onclick = () => cycleClub(-1);
+$('shotType').onclick = () => {   // around the green: full sand wedge -> pitch -> chip
+  if (state !== 'address' || meter.phase !== 'power' || putt || swing.phase !== 'addr') return;
+  clubI = clubI >= SW_I && clubI < SW_I + 2 ? clubI + 1 : SW_I; updateClubUI();
+};
 $('puttRange').onclick = () => {   // step through short, medium, long and extra-long putter ranges
   if (state !== 'address' || putt || swing.phase !== 'addr') return;
   puttRangeI = (puttRangeI + 1) % PUTT_FT.length; applyPuttRange();
@@ -2142,7 +2351,7 @@ function hitShot(p, side, msg, yawOff = 0) {
   trailN = 0; trailGeo.setDrawRange(0, 0);
   state = 'flight'; ring.visible = false; dots.visible = false;
 }
-function hitShroom(m, v) { m.wob = Math.min(1, .3 + v / 25); wobbling.add(m); sfx.boing(Math.min(1, v / 30)); }
+function hitShroom(m, v) { if (m.tree) { sfx.thock(Math.min(1, v / 30)); return; } m.wob = Math.min(1, .3 + v / 25); wobbling.add(m); sfx.boing(Math.min(1, v / 30)); }
 function collideShrooms(air) {
   const list = grid.get(gkey(Math.floor(ball.x / CELL), Math.floor(ball.z / CELL))) || EMPTY;
   for (const m of list) {
@@ -2248,6 +2457,9 @@ function predictLanding() {   // the rest of the flight with wind, ignoring mush
   }
   return { x, z };
 }
+// how far off the cup's centre the ball's line passes (its current spot if it has nearly stopped)
+function cupOff(dx, dz, vx, vz, sp) { return sp < .05 ? Math.hypot(dx, dz) : Math.abs(dx * vz - dz * vx) / sp; }
+function cupSpeed(d) { return CUP_V * Math.sqrt(Math.max(0, 1 - (d / CUP_R) ** 2)) + .12; }
 function predictRoll() {   // the same rolling rules as step(), run ahead to where the ball stops
   let x = ball.x, z = ball.z, vx = ball.vx, vy = ball.vy, vz = ball.vz; const dt = 1 / 120, n = new T.Vector3();
   for (let i = 0; i < 4000; i++) {
@@ -2257,7 +2469,8 @@ function predictRoll() {   // the same rolling rules as step(), run ahead to whe
     vx += G * n.y * n.x * dt; vy += (-G + G * n.y * n.y) * dt; vz += G * n.y * n.z * dt;
     let sp = Math.hypot(vx, vy, vz); const dec = S.R * dt;
     if (sp <= dec) { vx = vy = vz = 0; sp = 0; } else { const k = (sp - dec) / sp; vx *= k; vy *= k; vz *= k; sp -= dec; }
-    if (Math.hypot(CUP.x - x, CUP.z - z) < CUP_R && sp < 2.0) return { x: CUP.x, z: CUP.z, holed: true };
+    const cd = Math.hypot(CUP.x - x, CUP.z - z);
+    if (cd < CUP_R && sp < cupSpeed(cupOff(CUP.x - x, CUP.z - z, vx, vz, sp))) return { x: CUP.x, z: CUP.z, holed: true };
     x += vx * dt; z += vz * dt;
     if (sp < .06 && G * Math.sqrt(Math.max(0, 1 - n.y * n.y)) < S.R) return { x, z, holed: false };
   }
@@ -2301,7 +2514,7 @@ function step(dt) {
       ball.y = gh;
       const s = surfAt(ball.x, ball.z);
       if (s === 'ob') return penalty('ob');
-      if (Math.hypot(CUP.x - ball.x, CUP.z - ball.z) < CUP_R && Math.hypot(ball.vx, ball.vy, ball.vz) < 6) return holed();
+      if (Math.hypot(CUP.x - ball.x, CUP.z - ball.z) < CUP_R * .8 && Math.hypot(ball.vx, ball.vy, ball.vz) < 5) return holed();   // a dunk
       if (s === 'water') return penalty('water');
       land(s === 'tee' ? 'fairway' : s);
     }
@@ -2319,9 +2532,16 @@ function step(dt) {
     if (sp <= dec) { ball.vx = ball.vy = ball.vz = 0; sp = 0; } else { const k = (sp - dec) / sp; ball.vx *= k; ball.vy *= k; ball.vz *= k; sp -= dec; }
     const cdx = CUP.x - ball.x, cdz = CUP.z - ball.z, cd = Math.hypot(cdx, cdz);
     if (cd < CUP_R) {
-      if (sp < 2.0) return holed();
-      if (!lipCool) { const a = (Math.random() < .5 ? -1 : 1) * (.3 + Math.random() * .3), c = Math.cos(a), sn = Math.sin(a); [ball.vx, ball.vz] = [(ball.vx * c - ball.vz * sn) * .6, (ball.vx * sn + ball.vz * c) * .6]; lipCool = .3; sfx.lip(); }
-    } else if (cd < 1 && sp < 1.8) { ball.vx += cdx / cd * 1.4 * dt; ball.vz += cdz / cd * 1.4 * dt; }
+      // the ball drops only if it is slow enough for how far off centre it crosses; otherwise it catches the lip:
+      // a glancing ball is swung around the rim and spat out, a firm one hops the hole and carries on
+      const b = cupOff(cdx, cdz, ball.vx, ball.vz, sp);
+      if (sp < cupSpeed(b)) return holed();
+      if (!lipCool) {
+        const side = Math.sign(cdx * ball.vz - cdz * ball.vx) || 1, off = b / CUP_R, a = side * (.15 + .9 * off * off) * clamp(1.6 - sp / 4, .2, 1);
+        const c = Math.cos(a), sn = Math.sin(a), k = .72 + .18 * clamp(sp / 4, 0, 1);
+        [ball.vx, ball.vz] = [(ball.vx * c - ball.vz * sn) * k, (ball.vx * sn + ball.vz * c) * k]; lipCool = .35; sfx.lip();
+      }
+    }
     const px = ball.x, py = ball.y, pz = ball.z;
     ball.x += ball.vx * dt; ball.z += ball.vz * dt; ball.y = H(ball.x, ball.z);
     collideShrooms(false); collectItems(); collideBuildings(px, py, pz);
@@ -2497,7 +2717,7 @@ function frameBody(now) {
   const rawDt = (now - last) / 1000, realDt = Math.min(.05, rawDt) * timeScale; last = now;
   updateHeartbeat(realDt, now);
   const dt = realDt * hb.slow;   // slow motion while the heartbeat plays
-  timeU.value = now / 1000;
+  timeU.value = timeU0.value = now / 1000;
   adaptQuality(rawDt);
   if (state === 'flight') { acc += dt; while (acc >= 1 / 240 && state === 'flight') { step(1 / 240); acc -= 1 / 240; } } else acc = 0;
   if (state === 'flight' && ball.mode === 'air' && trailN < TRAIL_N) { trailPos[trailN * 3] = ball.x; trailPos[trailN * 3 + 1] = ball.y + BALL_VIS; trailPos[trailN * 3 + 2] = ball.z; trailN++; trailGeo.setDrawRange(0, trailN); trailGeo.attributes.position.needsUpdate = true; }
@@ -2599,6 +2819,7 @@ camPos.set(ball.x, ball.y + 3, ball.z + 6);
 window.__game = { get state() { return state; }, get meter() { return meter; }, get ball() { return ball; }, get strokes() { return strokes; }, get club() { return CLUBS[clubI].name; }, tap: swingTap, cam: camera, headG, H, surfAt, fw: FW, ballMesh, swing, meterHist, hb, fly,
   testRoll(fx, fz, sp) { shotStart = { x: ball.x - fx * 80, z: ball.z - fz * 80 }; hb.eligible = true; hb.checkT = 0; Object.assign(ball, { vx: fx * sp, vy: 0, vz: fz * sp, mode: 'roll', carry: 80, firstBounce: false }); rollTime = 0; state = 'flight'; }, get flyover() { return flyover; }, get quality() { return qLevel; }, set quality(l) { applyQuality(l); },
   putt(p) { if (state === 'address' && isPutter()) hitShot(p, 0, null); },
+  shot(p) { if (state === 'address') hitShot(p, 0, null); }, setClub(n) { const i = CLUBS.findIndex(c => c.name === n); if (i >= 0) { clubI = i; updateClubUI(); } }, get lie() { return lie; }, get carry() { return ball.carry; }, aimAtCup() { yaw = yawTo(CUP.x, CUP.z); },
   place(x, z) { Object.assign(ball, { x, z, teed: false }); prepareAddress(); }, cup: CUP, pond: POND, items, boost, setBoost, green: GREEN, set timeScale(v) { timeScale = v; },
   splashAt(x, z) { lastPos = { x: ball.x, z: ball.z, teed: ball.teed }; shotStart = { x: ball.x, z: ball.z }; Object.assign(ball, { x, z, teed: false }); state = 'flight'; penalty('water'); } };
 requestAnimationFrame(t => { last = t; frame(t); $('loading').hidden = true; });
