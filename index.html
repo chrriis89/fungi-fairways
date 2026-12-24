@@ -83,6 +83,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 #meter .full{position:absolute;top:0;bottom:0;left:92%;width:2px;background:rgba(255,255,255,.8)}
 #meter .tick{position:absolute;top:60%;bottom:0;width:1px;background:rgba(255,255,255,.35)}
 #meter .lock{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#1a1620}
+#meter .pinMark{position:absolute;top:-7px;bottom:-7px;width:3px;margin-left:-1.5px;background:#e0382c;border-radius:2px;box-shadow:0 0 0 1.5px #fff}
 #meter .cur{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:#fff;box-shadow:0 0 0 2px #1a1620}
 #meter.putt .zone,#meter.putt .cur,#meter.putt .lock,#meter.putt .full{display:none}
 #hint{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 112px);transform:translateX(-50%);background:var(--panel);padding:10px 16px;border-radius:16px;text-align:center;font-size:15px;width:max-content;max-width:calc(100% - 32px);pointer-events:none;transition:opacity .4s;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
@@ -159,7 +160,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 <div id="hint">Drag sideways to aim, up or down to raise the camera.<br>Tap the lower part of the screen to set power, then again on the white line.</div>
 <div id="meterWrap">
   <div id="meterLbl"><span id="meterMsg">Tap to set power</span><b id="meterPct">0%</b></div>
-  <div id="meter"><div class="fill"></div><div class="tick" style="left:29%"></div><div class="tick" style="left:50%"></div><div class="tick" style="left:71%"></div><div class="zone"></div><div class="full"></div><div class="lock" hidden></div><div class="cur"></div></div>
+  <div id="meter"><div class="fill"></div><div class="tick" style="left:29%"></div><div class="tick" style="left:50%"></div><div class="tick" style="left:71%"></div><div class="zone"></div><div class="full"></div><div class="lock" hidden></div><div class="pinMark" hidden></div><div class="cur"></div></div>
 </div>
 <div id="bottom">
   <div id="lie" class="chip"><canvas id="lieCv" width="160" height="160"></canvas><div><span id="lieName">Tee box</span><span id="liePow">Power 100%</span></div></div>
@@ -1887,17 +1888,17 @@ for (const c of CLUBS) {   // vt[i] = launch speed that carries i/10 of the club
 }
 function speedFor(c, p) { const x = clamp(p, 0, 1) * 10, i = Math.min(9, Math.floor(x)); return c.vt[i] + (c.vt[i + 1] - c.vt[i]) * (x - i); }
 const PUTTER = CLUBS[CLUBS.length - 1];
-const PUTT_FT = [15, 30, 60, 120];   // flat-green distance of a full putt for each range
-let puttRangeI = 1;
+const PUTT_FT = [10, 15, 20, 30, 45, 60, 90, 120];   // flat-green distance of a full putt for each range
+let puttRangeI = 3;
 function applyPuttRange() { PUTTER.carry = PUTT_FT[puttRangeI] / 3; }
-function setPuttRange(d) {   // smallest range that covers the putt with a little to spare for uphill
-  puttRangeI = PUTT_FT.findIndex(ft => ft >= d * 3 * 1.25); if (puttRangeI < 0) puttRangeI = PUTT_FT.length - 1;
+function setPuttRange(d) {   // smallest range that covers the putt with a little to spare for uphill, so a putt at the hole takes most of the bar
+  puttRangeI = PUTT_FT.findIndex(ft => ft >= d * 3 * 1.2); if (puttRangeI < 0) puttRangeI = PUTT_FT.length - 1;
   applyPuttRange();
 }
 
 // ================= UI wiring =================
 const ui = { stroke: $('stroke'), toPin: $('toPin'), windTxt: $('windTxt'), windArrow: $('windArrow'), hint: $('hint'), toast: $('toast'), lieName: $('lieName'), liePow: $('liePow'), clubName: $('clubName'), clubCarry: $('clubCarry'), fly: $('fly'),
-  meterWrap: $('meterWrap'), meterEl: $('meter'), meterMsg: $('meterMsg'), meterPct: $('meterPct'), fill: document.querySelector('#meter .fill'), cur: document.querySelector('#meter .cur'), lock: document.querySelector('#meter .lock') };
+  meterWrap: $('meterWrap'), meterEl: $('meter'), meterMsg: $('meterMsg'), meterPct: $('meterPct'), fill: document.querySelector('#meter .fill'), cur: document.querySelector('#meter .cur'), lock: document.querySelector('#meter .lock'), pinMark: document.querySelector('#meter .pinMark') };
 ui.gridBtn = $('gridBtn');
 ui.dist = $('dist'); ui.distNum = $('distNum'); ui.distSub = $('distSub');
 const spinCv = $('spinCv'), spinCtx = spinCv.getContext('2d'), spinEl = $('spin'), spinTxt = $('spinTxt');
@@ -2093,7 +2094,7 @@ try { hintShown = { ...hintShown, ...JSON.parse(localStorage.getItem('ff-hints')
 function hintDone() { const k = isPutter() ? 'putt' : 'swing'; if (!hintShown[k]) { hintShown[k] = true; try { localStorage.setItem('ff-hints', JSON.stringify(hintShown)); } catch (_) {} } ui.hint.style.opacity = 0; }
 function showHintOnce() {
   const k = isPutter() ? 'putt' : 'swing';
-  ui.hint.innerHTML = isPutter() ? 'Drag the aim point on the green; it shows its distance.<br>Tap the lower screen for speed (full bar = your putter range), then on the white line.' : 'Drag sideways to aim, up or down to raise the camera.<br>Tap the lower part of the screen to set power, then again on the white line.';
+  ui.hint.innerHTML = isPutter() ? 'Drag the aim point on the green; it shows its distance.<br>Tap the lower screen for speed (full bar = your putter range; the red mark rolls it to the aim point on a flat green), then on the white line.' : 'Drag sideways to aim, up or down to raise the camera.<br>Tap the lower part of the screen to set power, then again on the white line.';
   ui.hint.style.opacity = hintShown[k] ? 0 : 1;
 }
 function aimPoint() {   // the pin when it is within reach, otherwise a spot down the middle of the hole (round doglegs)
@@ -2320,6 +2321,10 @@ function updateMeter(dt) {
   const shown = meter.phase === 'power' ? meterPower() : meter.power;
   ui.fill.style.width = (Math.max(meter.pos, MZ) * 100) + '%';
   ui.cur.style.left = (meter.pos * 100) + '%';
+  {   // putts: a red mark on the bar for the speed that rolls the ball to the aim point on a flat green
+    const pm = ui.pinMark, need = isPutter() && state === 'address' ? tgtDist() / PUTTER.carry : 2;
+    pm.hidden = need > 1; if (!pm.hidden) pm.style.left = ((MZ + need * (MF - MZ)) * 100) + '%';
+  }
   ui.meterPct.textContent = Math.round(shown * 100) + '%';
   meterHist.push([performance.now(), meter.pos]); if (meterHist.length > 90) meterHist.shift();
 }
