@@ -2047,7 +2047,15 @@ function updateClubUI() {
   resetMeter();
   if (c.putter) defaultGrid();
   updateLieUI();
+  layoutMeter();
 }
+// keep the power bar just above the tallest bottom panel (the club panel grows when it shows the putter range or shot-type button)
+function layoutMeter() {
+  let top = innerHeight;
+  for (const el of $('bottom').children) if (!el.hidden && el.offsetParent) top = Math.min(top, el.getBoundingClientRect().top);
+  ui.meterWrap.style.bottom = Math.max(112, innerHeight - top + 10) + 'px';
+}
+addEventListener('resize', () => requestAnimationFrame(layoutMeter));
 function drawLieInset() {
   const c = lieCtx, S = SURF[lie]; let s = 99;
   const r = () => (s = s * 16807 % 2147483647) / 2147483647;
