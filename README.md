@@ -49,5 +49,6 @@ Before each round, pick a golfer (Thomas, Anna, The Great Moomsi, TeeHubz, Fun G
 
 ## Tech
 Photo sky, HDR lighting and grass and sand textures from Poly Haven (CC0); see `assets/CREDITS.md`. The game falls back to a drawn sky if they can't load.
+Trees on the real courses are 3D models (EZ-Tree, MIT) shown as baked impostors in the distance, and the picture goes through a small post-processing chain (bloom, sun shafts, filmic grade, FXAA) plus mirror reflections on the water, all borrowed from Fish On!.
 Plain HTML + [three.js r128](https://threejs.org) (bundled in `vendor/`, MIT licence). No build step.
 Blue daytime sky (custom shader) with a high sun, physically based lighting with image-based light from the sky, ACES tone mapping, 3D grass around the ball, procedural textures (no image assets).

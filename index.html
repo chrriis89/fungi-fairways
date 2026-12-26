@@ -145,7 +145,7 @@ button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:
 </style>
 </head>
 <body>
-<canvas id="gl"></canvas><div id="lens"></div>
+<canvas id="gl"></canvas>
 <div id="top">
   <div class="chip"><span id="holeName">Hole 1 · Par 4</span><small id="holeLen">395 yd</small></div>
   <div class="chip">Shot <b id="stroke">1</b><small id="toPin">To pin 395 yd</small></div>
@@ -246,14 +246,26 @@ function pip(poly, x, z) {   // point in polygon (even-odd)
 }
 function loadMap() { const f = MAP_FILES[HASHP.idx]; return f ? fetch(f).then(r => { if (!r.ok) throw new Error('map ' + r.status); return r.json(); }) : Promise.resolve(null); }
 if (!window.THREE) $('loading').textContent = 'Could not load the 3D engine. Check your connection and reload.';
-else Promise.all([loadAssets().catch(err => { console.warn('Photo assets unavailable, using drawn sky', err); return null; }), loadMap()])
-  .then(([AS, MAP]) => start(AS, MAP), err => { console.error(err); $('loading').textContent = 'Could not load this course. Check your connection and reload.'; });
+else Promise.all([loadAssets().catch(err => { console.warn('Photo assets unavailable, using drawn sky', err); return null; }), loadMap(),
+  HASHP.k === 'forest' ? null : loadTrees().catch(err => { console.warn('Tree models unavailable, using drawn trees', err); return null; })])
+  .then(([AS, MAP, TR]) => { if (AS) AS.trees = TR; start(AS, MAP); }, err => { console.error(err); $('loading').textContent = 'Could not load this course. Check your connection and reload.'; });
 // Photo sky (Poly Haven, CC0) for the backdrop, its HDR version for lighting, and photo grass and sand for ground detail
 function loadAssets() {
   const tl = new THREE.TextureLoader(), img = u => new Promise((res, rej) => tl.load(u, res, undefined, rej));
   // sky_env.png holds the HDR sky as raw RGBE bytes (colour + shared exponent in the alpha channel)
   const hdr = img('assets/sky_env.png').then(t => { t.encoding = THREE.RGBEEncoding; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; });
   return Promise.all([img('assets/sky.jpg'), hdr, img('assets/grass.jpg'), img('assets/sand.jpg')]).then(([sky, env, grass, sand]) => ({ sky, env, grass, sand }));
+}
+
+// Real tree models and their impostor atlas, shared with Fish On (EZ-Tree, MIT; bark from ambientCG, CC0)
+function loadTrees() {
+  const tl = new THREE.TextureLoader(), img = u => new Promise((res, rej) => tl.load('assets/trees/' + u, res, undefined, rej));
+  return Promise.all([fetch('assets/trees/trees.json').then(r => { if (!r.ok) throw new Error('trees ' + r.status); return r.json(); }),
+    ...['imp_c.webp', 'imp_n.jpg', 'leaf_oak.webp', 'leaf_aspen.webp', 'bough.webp', 'bark_oak.jpg', 'bark_pine.jpg', 'bark_birch.jpg'].map(img)])
+    .then(([j, impC, impN, leafOak, leafAspen, bough, barkOak, barkPine, barkBirch]) => {
+      const s = atob(j.data), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+      return { meta: j.meta, imp: j.imp, buf: u.buffer, tex: { impC, impN, leafOak, leafAspen, bough, barkOak, barkPine, barkBirch } };
+    });
 }
 
 function start(AS, MAP) {
@@ -568,6 +580,94 @@ Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, n
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
 scene.add(sun, sun.target);
 
+// ================= frame pipeline (after Fish On): HDR scene -> bloom, sun shafts, filmic grade, FXAA =================
+const FS_V = 'varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}';
+const fsTri = new T.BufferGeometry(); fsTri.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+const fsCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+class FSQuad { constructor(mat) { this.m = new T.Mesh(fsTri, mat); this.m.frustumCulled = false; this.s = new T.Scene(); this.s.add(this.m); } render(r, rt) { r.setRenderTarget(rt); r.render(this.s, fsCam); } }
+const fsq = (u, f) => new FSQuad(new T.ShaderMaterial({ uniforms: u, vertexShader: FS_V, fragmentShader: 'varying vec2 vUv;' + f, depthTest: false, depthWrite: false }));
+const HF = { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter };
+const pipe = {
+  A: new T.WebGLRenderTarget(4, 4, { ...HF }), L: new T.WebGLRenderTarget(4, 4, { type: T.UnsignedByteType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false }),
+  mips: Array.from({ length: 5 }, () => new T.WebGLRenderTarget(4, 4, { ...HF, depthBuffer: false })),
+  R1: new T.WebGLRenderTarget(4, 4, { ...HF, depthBuffer: false }), uTime: { value: 0 }, sunS: new T.Vector3(), on: true,
+};
+pipe.A.depthTexture = new T.DepthTexture(4, 4, T.UnsignedIntType);
+// HDR targets need float colour buffers; without them, draw straight to the screen as before
+pipe.ok = renderer.capabilities.isWebGL2 ? !!(renderer.extensions.get('EXT_color_buffer_float') || renderer.extensions.get('EXT_color_buffer_half_float')) : !!(renderer.extensions.get('OES_texture_half_float') && renderer.extensions.get('EXT_color_buffer_half_float') && renderer.extensions.get('WEBGL_depth_texture'));
+pipe.on = pipe.ok;
+pipe.ups = pipe.mips.slice(0, 4).map(m => m.clone()); pipe.R2 = pipe.R1.clone();
+pipe.down = fsq({ t: { value: null }, p: { value: new T.Vector2() }, first: { value: 0 } }, `uniform sampler2D t;uniform vec2 p;uniform float first;vec3 s(vec2 o){vec3 c=min(texture2D(t,vUv+o*p).rgb,vec3(14.));if(first>.5){float l=max(c.r,max(c.g,c.b));c*=smoothstep(.95,2.4,l);}return c;}void main(){gl_FragColor=vec4((s(vec2(-1,-1))+s(vec2(1,-1))+s(vec2(-1,1))+s(vec2(1,1)))*.18+s(vec2(0))*.28,1.);}`);
+pipe.up = fsq({ t: { value: null }, b: { value: null }, p: { value: new T.Vector2() } }, `uniform sampler2D t,b;uniform vec2 p;vec3 s(vec2 o){return texture2D(t,vUv+o*p).rgb;}void main(){vec3 c=(s(vec2(-1,-1))+s(vec2(1,-1))+s(vec2(-1,1))+s(vec2(1,1)))*.0625+(s(vec2(0,1))+s(vec2(0,-1))+s(vec2(1,0))+s(vec2(-1,0)))*.125+s(vec2(0))*.25;gl_FragColor=vec4(texture2D(b,vUv).rgb*.75+c*.85,1.);}`);
+pipe.mask = fsq({ t: { value: null }, d: { value: null } }, `uniform sampler2D t,d;void main(){float z=texture2D(d,vUv).r;gl_FragColor=vec4(min(texture2D(t,vUv).rgb,vec3(4.))*step(.99999,z),1.);}`);
+pipe.ray = fsq({ t: { value: null }, s: { value: new T.Vector2() }, k: { value: 1 } }, `uniform sampler2D t;uniform vec2 s;uniform float k;void main(){vec2 d=(s-vUv)*k/12.;vec3 c=vec3(0.);float w=1.,a=0.;vec2 u=vUv;for(int i=0;i<12;i++){c+=texture2D(t,clamp(u,0.,1.)).rgb*w;a+=w;w*=.93;u+=d;}gl_FragColor=vec4(c/a,1.);}`);
+pipe.comp = fsq({ t: { value: null }, b: { value: null }, r: { value: null }, uRay: { value: 0 }, uExp: { value: AS ? 1.2 : 1.3 }, uVig: { value: 1 }, asp: { value: 1 } }, `uniform sampler2D t,b,r;uniform float uRay,uExp,uVig,asp;
+  vec3 aces(vec3 v){v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v;vec3 a=v*(v+.0245786)-.000090537,b2=v*(.983729*v+.4329510)+.238081;v=a/b2;return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*v,0.,1.);}
+  void main(){vec3 c=texture2D(t,vUv).rgb;c+=texture2D(b,vUv).rgb*.16+texture2D(r,vUv).rgb*uRay;
+    c*=uExp;vec2 q=vUv-.5;q.x*=mix(1.,asp,.35);c*=mix(1.,1.-dot(q,q)*.85,uVig);c=aces(c*1.18);
+    float l=dot(c,vec3(.25,.65,.1));c=mix(vec3(l),c,1.03);c=mix(c,c*c*(3.-2.*c),.34);c+=vec3(-.006,.002,.012)*(1.-l)*(1.-l);
+    c=pow(max(c,0.),vec3(1./2.2));gl_FragColor=vec4(c,dot(c,vec3(.299,.587,.114)));}`);
+pipe.fx = fsq({ t: { value: null }, p: { value: new T.Vector2() }, uT: pipe.uTime }, `uniform sampler2D t;uniform vec2 p;uniform float uT;
+  void main(){vec4 m=texture2D(t,vUv);float a=texture2D(t,vUv+vec2(-1,-1)*p).a,b=texture2D(t,vUv+vec2(1,-1)*p).a,c=texture2D(t,vUv+vec2(-1,1)*p).a,d=texture2D(t,vUv+vec2(1,1)*p).a;
+   float mn=min(m.a,min(min(a,b),min(c,d))),mx=max(m.a,max(max(a,b),max(c,d)));vec3 o=m.rgb;
+   if(mx-mn>max(.035,mx*.09)){vec2 dir=vec2(-((a+b)-(c+d)),(a+c)-(b+d));float rd=max((a+b+c+d)*.03,.0078);float k=1./(min(abs(dir.x),abs(dir.y))+rd);dir=clamp(dir*k,-6.,6.)*p;
+    vec3 A=.5*(texture2D(t,vUv+dir*(-.1667)).rgb+texture2D(t,vUv+dir*.1667).rgb);vec3 B=A*.5+.25*(texture2D(t,vUv-dir*.5).rgb+texture2D(t,vUv+dir*.5).rgb);float lb=dot(B,vec3(.299,.587,.114));o=(lb<mn||lb>mx)?A:B;}
+   else{vec3 bl=(texture2D(t,vUv+vec2(p.x,0.)).rgb+texture2D(t,vUv-vec2(p.x,0.)).rgb+texture2D(t,vUv+vec2(0.,p.y)).rgb+texture2D(t,vUv-vec2(0.,p.y)).rgb)*.25;o+=clamp((o-bl)*.35,-.05,.05);}
+   float n=fract(sin(dot(gl_FragCoord.xy+fract(uT)*61.,vec2(12.9898,78.233)))*43758.5453)-.5;gl_FragColor=vec4(o+n*.016,1.);}`);
+pipe.setSize = (w, h) => {
+  pipe.w = w; pipe.h = h; pipe.A.setSize(w, h); pipe.L.setSize(w, h);
+  let a = w, b = h; pipe.mips.forEach((m, i) => { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); m.setSize(a, b); if (pipe.ups[i]) pipe.ups[i].setSize(a, b); });
+  pipe.R1.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2)); mirror.rt.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); pipe.R2.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));
+};
+const MV = { fr: new T.Frustum(), pm: new T.Matrix4(), sp: new T.Sphere(), n: new T.Vector3(0, 1, 0), p: new T.Vector3(), cw: new T.Vector3(), v: new T.Vector3(), t: new T.Vector3(), la: new T.Vector3(), rm: new T.Matrix4(), pl: new T.Plane(), cp: new T.Vector4(), q: new T.Vector4() };
+function renderMirror(sc, cam) {
+  mirror.on.value = 0;
+  if (!mirror.enabled || !waterMeshes.length) return;
+  // the nearest water in view sets the mirror height
+  MV.fr.setFromProjectionMatrix(MV.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); cam.getWorldPosition(MV.cw);
+  let best = null, bd = 1e18;
+  for (const w of waterMeshes) {
+    if (!w.geometry.boundingSphere) w.geometry.computeBoundingSphere();
+    MV.sp.copy(w.geometry.boundingSphere).applyMatrix4(w.matrixWorld); if (!MV.fr.intersectsSphere(MV.sp)) continue;
+    const d = Math.max(0, MV.sp.center.distanceTo(MV.cw) - MV.sp.radius); if (d < bd) { bd = d; best = w; }
+  }
+  if (!best || MV.cw.y < best.position.y + .05) return;
+  const y = best.position.y; MV.p.set(0, y, 0);
+  MV.v.x = MV.cw.x; MV.v.z = MV.cw.z; MV.v.y = 2 * y - MV.cw.y;
+  MV.rm.extractRotation(cam.matrixWorld); MV.la.set(0, 0, -1).applyMatrix4(MV.rm).add(MV.cw);
+  MV.t.copy(MV.la); MV.t.y = 2 * y - MV.la.y;
+  const mc = mirror.cam; mc.position.copy(MV.v); mc.up.set(0, 1, 0).applyMatrix4(MV.rm).reflect(MV.n); mc.lookAt(MV.t);
+  mc.far = cam.far; mc.near = cam.near; mc.updateMatrixWorld(); mc.projectionMatrix.copy(cam.projectionMatrix);
+  mirror.tm.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(mc.projectionMatrix).multiply(mc.matrixWorldInverse);
+  // oblique near plane so nothing under the water shows in the mirror
+  MV.pl.setFromNormalAndCoplanarPoint(MV.n, MV.p).applyMatrix4(mc.matrixWorldInverse);
+  MV.cp.set(MV.pl.normal.x, MV.pl.normal.y, MV.pl.normal.z, MV.pl.constant);
+  const e = mc.projectionMatrix.elements;
+  MV.q.set((Math.sign(MV.cp.x) + e[8]) / e[0], (Math.sign(MV.cp.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
+  MV.cp.multiplyScalar(2 / MV.cp.dot(MV.q)); e[2] = MV.cp.x; e[6] = MV.cp.y; e[10] = MV.cp.z + 1 - .003; e[14] = MV.cp.w;
+  for (const w of waterMeshes) w.visible = false;
+  const sm = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+  renderer.setRenderTarget(mirror.rt); renderer.clear(); renderer.render(sc, mc);
+  renderer.shadowMap.autoUpdate = sm;
+  for (const w of waterMeshes) w.visible = true;
+  mirror.on.value = 1;
+}
+pipe.render = (sc, cam) => {
+  const r = renderer;
+  if (!pipe.on) { r.toneMapping = T.ACESFilmicToneMapping; r.setRenderTarget(null); r.render(sc, cam); return; }
+  r.toneMapping = T.NoToneMapping;   // the grade pass tone-maps the HDR picture
+  renderMirror(sc, cam);
+  r.setRenderTarget(pipe.A); r.clear(); r.render(sc, cam);
+  let src = pipe.A; pipe.mips.forEach((m, i) => { const u = pipe.down.m.material.uniforms; u.t.value = src.texture; u.p.value.set(1 / src.width, 1 / src.height); u.first.value = i === 0 ? 1 : 0; pipe.down.render(r, m); src = m; });
+  for (let i = 3; i >= 0; i--) { const u = pipe.up.m.material.uniforms; u.t.value = src.texture; u.b.value = pipe.mips[i].texture; u.p.value.set(1 / src.width, 1 / src.height); pipe.up.render(r, pipe.ups[i]); src = pipe.ups[i]; }
+  const C = pipe.comp.m.material.uniforms, s = pipe.sunS.copy(SUN).multiplyScalar(1500).add(cam.position).project(cam);
+  const vis = s.z < 1 ? Math.max(0, 1 - Math.max(Math.abs(s.x), Math.abs(s.y)) / 1.7) : 0;
+  C.uRay.value = vis * .34;
+  if (C.uRay.value > 0) { const m = pipe.mask.m.material.uniforms; m.t.value = pipe.A.texture; m.d.value = pipe.A.depthTexture; pipe.mask.render(r, pipe.R1); const u = pipe.ray.m.material.uniforms; u.s.value.set(s.x * .5 + .5, s.y * .5 + .5); u.t.value = pipe.R1.texture; u.k.value = .75; pipe.ray.render(r, pipe.R2); u.t.value = pipe.R2.texture; u.k.value = .16; pipe.ray.render(r, pipe.R1); }
+  C.t.value = pipe.A.texture; C.b.value = src.texture; C.r.value = pipe.R1.texture; C.asp.value = pipe.w / pipe.h; pipe.comp.render(r, pipe.L);
+  const F = pipe.fx.m.material.uniforms; F.t.value = pipe.L.texture; F.p.value.set(1 / pipe.w, 1 / pipe.h); pipe.fx.render(r, null);
+};
+
 // soft glowing textures for sun halo, clouds and spores
 const glowTex = canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,240,215,.55)'); gr.addColorStop(1, 'rgba(255,220,190,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }, false);
 const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: lin('#fff6e6'), blending: T.AdditiveBlending, depthWrite: false, fog: false, transparent: true, opacity: .9 }));
@@ -806,17 +906,28 @@ const waterNrm = (() => {
     g.putImageData(im, 0, 0);
   }, false, true);
 })();
-const waterMats = [];
+const waterMats = [], waterMeshes = [];
+// planar mirror, as in Fish On: the scene is drawn again from below the water into a half-size target,
+// and the water looks it up through a projective matrix, bent by the ripples and weighted by Fresnel
+const mirror = { rt: new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter }), cam: new T.PerspectiveCamera(),
+  tm: { value: new T.Matrix4() }, on: { value: 0 }, y: 0, enabled: true };
+mirror.tex = { value: mirror.rt.texture };
 function waterMat(c, op) {
   const m = new T.MeshStandardMaterial({ color: lin(c), roughness: .06, metalness: .35, envMapIntensity: 1.5, normalMap: waterNrm, normalScale: new T.Vector2(.35, .35), transparent: op < 1, opacity: op });
   m.onBeforeCompile = sh => {   // second, crossing ripple layer
     sh.uniforms.uTime = timeU0;   // ripples are laid out in world yards, one tile per ~22 yd, whatever the mesh's own UVs
-    sh.vertexShader = 'varying vec2 vWxz;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWxz = (modelMatrix * vec4(transformed, 1.0)).xz;');
-    sh.fragmentShader = 'uniform float uTime; varying vec2 vWxz;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', `vec3 mapN = texture2D(normalMap, vWxz * .045 + vec2(uTime * .012, uTime * .007)).xyz * 2.0 - 1.0;
+    sh.uniforms.tRefl = mirror.tex; sh.uniforms.uReflM = mirror.tm; sh.uniforms.uReflOn = mirror.on;
+    sh.vertexShader = 'varying vec2 vWxz; varying vec4 vRefl; uniform mat4 uReflM;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vec4 wq = modelMatrix * vec4(transformed, 1.0); vWxz = wq.xz; vRefl = uReflM * wq;');
+    sh.fragmentShader = 'uniform float uTime; varying vec2 vWxz; varying vec4 vRefl; uniform sampler2D tRefl; uniform float uReflOn;\n' + sh.fragmentShader.replace('#include <output_fragment>', `if (uReflOn > .5) {
+        vec3 vd = normalize(vViewPosition); float fr = .04 + .96 * pow(1. - clamp(dot(normal, vd), 0., 1.), 5.);
+        vec2 ru = vRefl.xy / vRefl.w + mapN.xy * .045; vec3 rc = texture2D(tRefl, clamp(ru, .002, .998)).rgb;
+        outgoingLight = mix(outgoingLight, rc * .92, clamp(fr * .9 + .22, 0., .9)); }
+      #include <output_fragment>`).replace('#include <normal_fragment_maps>', `vec3 mapN = texture2D(normalMap, vWxz * .045 + vec2(uTime * .012, uTime * .007)).xyz * 2.0 - 1.0;
       vec3 mapN2 = texture2D(normalMap, vWxz * .077 + vec2(-uTime * .009, uTime * .013)).xyz * 2.0 - 1.0;
       mapN = normalize(vec3((mapN.xy + mapN2.xy) * normalScale, 1.0));
       normal = perturbNormal2Arb(-vViewPosition, normal, mapN, faceDirection);`);
   };
+  m.customProgramCacheKey = () => 'water';
   waterMats.push(m); return m;
 }
 const timeU0 = { value: 0 };
@@ -895,7 +1006,7 @@ terrainMat.onBeforeCompile = sh => {
   if (MAPD) {   // the Pacific out to the horizon, and the far shore of the bay
     const inland = MAPD.M.city || MAPD.M.inland;
     const sea = new T.Mesh(new T.CircleGeometry(6000, 96).rotateX(-Math.PI / 2), inland ? new T.MeshStandardMaterial({ color: lin('#55603a'), roughness: 1, envMapIntensity: .4 }) : waterMat('#123c4c', 1));
-    sea.position.y = inland ? WATER_Y + 2.4 : WATER_Y; sea.receiveShadow = true; scene.add(sea);
+    sea.position.y = inland ? WATER_Y + 2.4 : WATER_Y; sea.receiveShadow = true; scene.add(sea); if (!inland) waterMeshes.push(sea);
     // distant ridgelines all round: layered, noise-shaped hills (mountains at Tuhaye) that fade into the haze
     const mtn = !!MAPD.M.mountains, cx = (EXT.x0 + EXT.x1) / 2, cz = (EXT.z0 + EXT.z1) / 2, NA = 240, rings = [1150, 1400, 1750, 2200, 2800, 3500];
     const harm = Array.from({ length: 34 }, (_, k) => [k + 2, rr(0, 6.283), 1 / (k + 2) ** (mtn ? .75 : .95)]);
@@ -915,13 +1026,13 @@ terrainMat.onBeforeCompile = sh => {
     scene.add(new T.Mesh(rg, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: .5 })));
   }
   const water = new T.Mesh(wg, waterMat('#1c3434', .93));
-  water.scale.set(POND.rx * 1.36, 1, POND.rz * 1.36); water.position.set(POND.x, WATER_Y, POND.z); if (!MAPD) scene.add(water);
+  water.scale.set(POND.rx * 1.36, 1, POND.rz * 1.36); water.position.set(POND.x, WATER_Y, POND.z); if (!MAPD) { scene.add(water); waterMeshes.push(water); }
   if (MAPD && MAPD.blds.length) buildTown();
   if (MAPD && MAPD.P.water.length) {   // creeks and ponds: water surface a little below the banks
     const wm = waterMat(HASHP.k === 'heron' ? '#24404a' : '#2b5262', .92);
     for (const q of MAPD.P.water) {
       const shp = new T.Shape(q.p.map(([x, z]) => new T.Vector2(x, -z))), wg2 = new T.ShapeGeometry(shp).rotateX(-Math.PI / 2);
-      const m = new T.Mesh(wg2, wm); let lo = 1e9; for (const [x, z] of q.p) lo = Math.min(lo, H(x, z)); m.position.y = lo + .05; scene.add(m);
+      const m = new T.Mesh(wg2, wm); let lo = 1e9; for (const [x, z] of q.p) lo = Math.min(lo, H(x, z)); m.position.y = lo + .05; scene.add(m); waterMeshes.push(m);
     }
   }
 }
@@ -1174,7 +1285,120 @@ function buildGrass(cx, cz) {
 // instanced. Card normals point out from the crown centre so a crown shades as one soft mass, and vertex colours
 // darken its inside and underside (ambient occlusion). Trees beyond the hole use a lighter version with no shadow.
 const treeMeshes = [];
+let updateTrees = null;
 if (REPLICA) {
+  // Real trees, after Fish On: full models near the camera, view-dependent impostors (8 or 4 baked views) beyond.
+  // Each Fungi species maps to one of four models, stretched to its crown and height and tinted to its leaf colour.
+  function realTrees(TR) {
+    const MODEL = { cypress: ['oak'], pine: ['spruceB'], oak: ['oak'], maple: ['oak'], sycamore: ['oak'], spruce: ['spruceA', 'spruceB'], aspen: ['aspen'] };
+    const TINT = { cypress: [.62, .78, .6], pine: [.9, 1.0, .85], oak: [.85, .95, .62], maple: [.9, 1.1, .62], sycamore: [1.0, 1.12, .66], spruce: [1.0, 1.05, .95], aspen: [.42, .95, .32] };
+    const SQUASH = { cypress: .72, sycamore: 1.05 };
+    const NEAR = 58, CAP = { oak: 34, spruceA: 48, spruceB: 48, aspen: 40 };
+    const hash = (x, z) => { const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return v - Math.floor(v); };
+    const geo = {};
+    const geom = name => {   // unpack the quantised model (int16 positions, uint16 uvs, int8 normals, uint8 occlusion)
+      if (geo[name]) return geo[name];
+      const m = TR.meta[name], g = new T.BufferGeometry(), buf = TR.buf;
+      const P = new Int16Array(buf, m.p, m.n * 3), p = new Float32Array(m.n * 3); for (let i = 0; i < p.length; i++) p[i] = P[i] / 32767 * m.s;
+      const U = new Uint16Array(buf, m.u, m.n * 2), uv = new Float32Array(m.n * 2); for (let i = 0; i < uv.length; i++) uv[i] = m.u0 + U[i] / 65535 * (m.u1 - m.u0);
+      const N = new Int8Array(buf, m.m, m.n * 3), nn = new Float32Array(m.n * 3); for (let i = 0; i < nn.length; i++) nn[i] = N[i] / 127;
+      const c = new Float32Array(m.n * 3);
+      if (m.a >= 0) { const A = new Uint8Array(buf, m.a, m.n); for (let i = 0; i < m.n; i++) c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = .35 + .65 * A[i] / 255; } else c.fill(1);
+      g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(nn, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setAttribute('color', new T.BufferAttribute(c, 3));
+      g.setIndex(new T.BufferAttribute(m.w === 2 ? new Uint16Array(buf, m.i, m.c).slice() : new Uint32Array(buf, m.i, m.c).slice(), 1));
+      g.computeBoundingBox(); g.computeBoundingSphere();
+      return geo[name] = g;
+    };
+    const sunV = { value: SUN };
+    const tx = (t, srgb = true, rep = true) => { if (srgb) t.encoding = T.sRGBEncoding; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.needsUpdate = true; return t; };
+    const X = TR.tex; tx(X.impC, true, false); tx(X.impN, false, false); for (const k of ['leafOak', 'leafAspen', 'bough']) tx(X[k], true, false); for (const k of ['barkOak', 'barkPine', 'barkBirch']) tx(X[k]);
+    const leafMat = map => {   // wind sway, and sunlight glowing through the leaves when you look towards the sun
+      const m = new T.MeshStandardMaterial({ map, vertexColors: true, alphaTest: .4, side: T.DoubleSide, roughness: .85, envMapIntensity: .7 });
+      m.onBeforeCompile = sh => {
+        sh.uniforms.uTime = timeU; sh.uniforms.uSun = sunV;
+        sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+          { vec3 o = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]); float w = uTime * 1.5 + o.x * .35 + o.z * .28, k = length(position.xz) * .09;
+            transformed.x += (sin(w) + .5 * sin(w * 2.3 + position.y * 3.)) * .05 * k; transformed.z += cos(w * .8 + 1.) * .05 * k * .6; }`);
+        sh.fragmentShader = 'uniform vec3 uSun;\n' + sh.fragmentShader.replace('#include <output_fragment>', `{ vec3 vd = normalize(-vViewPosition), sv = normalize((viewMatrix * vec4(uSun, 0.)).xyz); float b = pow(max(dot(vd, sv), 0.), 4.);
+            outgoingLight += diffuseColor.rgb * vec3(1., .95, .85) * (b * .9 + .06); }
+          #include <output_fragment>`);
+      };
+      return m;
+    };
+    const barkMat = map => new T.MeshStandardMaterial({ map, vertexColors: true, roughness: .95, envMapIntensity: .5 });
+    const MATS = { oak: [barkMat(X.barkOak), leafMat(X.leafOak), X.leafOak], spruceA: [barkMat(X.barkPine), leafMat(X.bough), X.bough], aspen: [barkMat(X.barkBirch), leafMat(X.leafAspen), X.leafAspen] };
+    MATS.spruceB = MATS.spruceA;
+    // place every tree, matching the size used for collisions
+    const trees = [];
+    for (const m of shrooms) {
+      if (!m.tree || !MODEL[m.tree]) continue;
+      const opts = MODEL[m.tree], k = hash(m.x, m.z), name = opts[Math.floor(k * opts.length * .999)], I = TR.imp[name];
+      const lg = geom(name + '_leaf'), bb = lg.boundingBox, cr = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2;
+      const sy = m.ht / I.H * (SQUASH[m.tree] || 1), sx = clamp(m.R / cr, sy * .65, sy * 1.6);
+      const t0 = TINT[m.tree], v = .85 + .3 * hash(m.z, m.x), tint = new T.Color(t0[0] * v, t0[1] * v, t0[2] * (.9 + .2 * k));
+      m.model = name; const lit = tint.clone().multiplyScalar(1.3);
+      trees.push({ x: m.x, y: m.y0 - .15, z: m.z, r: m.rot, sx, sy, name, I, k, tint, lit, nr: NEAR * (.93 + .14 * k),
+        mat: new T.Matrix4().compose(new T.Vector3(m.x, m.y0 - .15, m.z), new T.Quaternion().setFromAxisAngle(UP, m.rot), new T.Vector3(sx, sy, sx)) });
+    }
+    if (!trees.length) return;
+    // impostors: one instanced quad per tree, turned to the camera, showing the nearest two baked views
+    const q = new T.InstancedBufferGeometry();
+    q.setAttribute('position', new T.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, -.5, 1, 0, .5, 1, 0], 3)); q.setAttribute('normal', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+    q.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); q.setIndex([0, 1, 2, 2, 1, 3]);
+    const A = new Float32Array(trees.length * 4), B = new Float32Array(trees.length * 4), C = new Float32Array(trees.length * 4), D = new Float32Array(trees.length * 3);
+    trees.forEach((t, i) => { const I = t.I; A.set([t.x, t.y, t.z, t.r], i * 4); B.set([I.w * t.sx, I.h * t.sy, I.n, I.y], i * 4); C.set([I.cw, I.ch, t.nr, 0], i * 4); D.set([t.tint.r, t.tint.g, t.tint.b], i * 3); });
+    const iC = new T.InstancedBufferAttribute(C, 4); iC.setUsage(T.DynamicDrawUsage);
+    q.setAttribute('iA', new T.InstancedBufferAttribute(A, 4)); q.setAttribute('iB', new T.InstancedBufferAttribute(B, 4)); q.setAttribute('iC', iC); q.setAttribute('iD', new T.InstancedBufferAttribute(D, 3)); q.instanceCount = trees.length;
+    const im = new T.MeshStandardMaterial({ alphaTest: .5, side: T.DoubleSide, roughness: .9, envMapIntensity: .6 });
+    im.extensions = { derivatives: true };
+    im.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, { uTime: timeU, uSun: sunV, tA: { value: X.impC }, tN: { value: X.impN } });
+      sh.vertexShader = 'attribute vec4 iA, iB, iC; attribute vec3 iD; varying vec2 vU0, vU1; varying float vMix, vH; varying vec3 vTint, vR, vF; uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        { vec3 b = iA.xyz; vec2 toC = cameraPosition.xz - b.xz; float dist = length(toC); vec2 f = toC / max(dist, .01); vF = vec3(f.x, 0., f.y); vR = vec3(f.y, 0., -f.x);
+          float a = atan(f.x, f.y) - iA.w; float n = iB.z; float k = fract(a / 6.2831853) * n; float k0 = floor(k); vMix = k - k0; float k1 = mod(k0 + 1., n); k0 = mod(k0, n);
+          vec2 c = iC.xy; vec2 u = uv * vec2(.99, .995) + vec2(.005, 0.); float yb = 1. - iB.w - c.y; vU0 = vec2((k0 + u.x) * c.x, yb + u.y * c.y); vU1 = vec2((k1 + u.x) * c.x, yb + u.y * c.y); vH = uv.y; vTint = iD;
+          float sway = sin(uTime * .9 + iA.x * .3 + iA.z * .2) * .012 * uv.y * uv.y * iB.y * .25;
+          float show = max(step(iC.z, dist), iC.w);
+          transformed = b + (vR * (position.x * iB.x + sway) + vec3(0., position.y * iB.y, 0.)) * show; }`);
+      sh.fragmentShader = 'varying vec2 vU0, vU1; varying float vMix, vH; varying vec3 vTint, vR, vF; uniform sampler2D tA, tN; uniform vec3 uSun;\n' + sh.fragmentShader
+        .replace('#include <map_fragment>', `float wv = smoothstep(.25, .75, vMix); vec4 ic = mix(texture2D(tA, vU0), texture2D(tA, vU1), wv);
+          vec2 dx = dFdx(vU0 * 2048.), dy = dFdy(vU0 * 2048.); float lod = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy))));
+          ic.rgb = pow(ic.rgb, vec3(2.2));
+          diffuseColor = vec4(ic.rgb * vTint * mix(.62, 1., smoothstep(0., .35, vH)), ic.a * (1. + lod * .28));`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          { vec3 nn = mix(texture2D(tN, vU0).xyz, texture2D(tN, vU1).xyz, wv) * 2. - 1.; vec3 nw = normalize(vR * nn.x + vec3(0., 1., 0.) * nn.y + vF * nn.z); normal = normalize((viewMatrix * vec4(nw, 0.)).xyz); }`)
+        .replace('#include <output_fragment>', `{ vec3 vd = normalize(-vViewPosition), sv = normalize((viewMatrix * vec4(uSun, 0.)).xyz); float b = pow(max(dot(vd, sv), 0.), 5.);
+            outgoingLight += diffuseColor.rgb * vec3(1., .95, .85) * b * .3 * smoothstep(.1, .6, vH); }
+          #include <output_fragment>`);
+    };
+    const impMesh = new T.Mesh(q, im); impMesh.frustumCulled = false; impMesh.receiveShadow = false; scene.add(impMesh); treeMeshes.push(impMesh);
+    // near trees: real geometry, refilled with the closest trees whenever the camera moves
+    const pools = {};
+    for (const name of ['oak', 'spruceA', 'spruceB', 'aspen']) {
+      const set = trees.filter(t => t.name === name); if (!set.length) continue;
+      const [bm, lm, lt] = MATS[name], n = Math.min(CAP[name], set.length);
+      const parts = [[geom(name + '_trunk'), bm], [geom(name + '_leaf'), lm]].map(([g, mt], pi) => {
+        const mm = new T.InstancedMesh(g, mt, n); for (let i = 0; i < n; i++) mm.setColorAt(i, col.setRGB(1, 1, 1)); mm.count = 0; mm.frustumCulled = false; mm.castShadow = true; mm.receiveShadow = true;
+        if (pi) mm.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: lt, alphaTest: .4 });
+        scene.add(mm); treeMeshes.push(mm); return mm;
+      });
+      pools[name] = { set, parts, cap: n };
+    }
+    const last = new T.Vector3(1e9, 0, 0), WHITE = new T.Color(1, 1, 1), BARK = new T.Color(.85, .82, .78);
+    updateTrees = (cam) => {
+      if (cam.distanceToSquared(last) < 2.5) return;
+      last.copy(cam);
+      let dirty = false;
+      for (const name in pools) {
+        const P = pools[name], list = [];
+        for (const t of P.set) { const dx = t.x - cam.x, dz = t.z - cam.z; t.d = dx * dx + dz * dz; const r = t.nr * 1.06; if (t.d < r * r) list.push(t); }
+        if (list.length > P.cap) { list.sort((a, b) => a.d - b.d); for (let i = P.cap; i < list.length; i++) list[i].over = 1; list.length = P.cap; }
+        P.parts.forEach((mm, pi) => { list.forEach((t, i) => { mm.setMatrixAt(i, t.mat); mm.setColorAt(i, pi ? t.lit : BARK); }); mm.count = list.length; mm.instanceMatrix.needsUpdate = true; if (mm.instanceColor) mm.instanceColor.needsUpdate = true; });
+      }
+      trees.forEach((t, i) => { const w = t.over ? 1 : 0; t.over = 0; if (C[i * 4 + 3] !== w) { C[i * 4 + 3] = w; dirty = true; } });
+      if (dirty) iC.needsUpdate = true;
+    };
+  }
   const foliageTex = {}, barkTex = {};
   const leafCard = (kind) => canvasTex(256, 256, (g, w, h) => {
     g.clearRect(0, 0, w, h);
@@ -1254,8 +1478,9 @@ if (REPLICA) {
     vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
     float sw = (sin(uTime * 1.1 + ip.x * .13 + ip.z * .07) * .03 + sin(uTime * 2.7 + ip.z * .5 + position.x * 3.0) * .012) * max(0.0, position.y);
     transformed.x += sw; transformed.z += sw * .6;`); }; };
+  const TR = AS && AS.trees; if (TR) realTrees(TR);
   for (const kind of Object.keys(SPECIES)) {
-    const list = shrooms.filter(m => m.tree === kind); if (!list.length) continue;
+    const list = shrooms.filter(m => m.tree === kind && !m.model); if (!list.length) continue;
     const S = SPECIES[kind];
     foliageTex[S.tex] = foliageTex[S.tex] || leafCard(S.tex);
     const bt = barkTex[kind] = bark(S.bark, kind === 'aspen' || kind === 'sycamore');
@@ -2696,6 +2921,7 @@ let pickView = 0;
 function resize() {
   pickView = 0;
   renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight;
+  { const v = renderer.getDrawingBufferSize(new T.Vector2()); pipe.setSize(v.x, v.y); }
   camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.16, innerWidth, innerHeight);  // lift the picture above the bottom panels
   camera.updateProjectionMatrix();
 }
@@ -2711,8 +2937,10 @@ function applyQuality(l) {
   pixelRatio = Q.pr; renderer.setPixelRatio(pixelRatio); resize();
   if (sun.shadow.mapSize.x !== Q.shadow) { sun.shadow.mapSize.set(Q.shadow, Q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   grass.count = Math.floor(grassN * Q.grass);
+  mirror.enabled = l < 3; pipe.on = pipe.ok && l < 4;   // slower devices drop the water mirror, then the post effects
 }
 function adaptQuality(rawDt) {
+  if (location.search.includes('hq')) return;   // testing: hold the best quality
   if (document.hidden || rawDt > 1.5) return;   // ignore pauses (app switching, the picker opening)
   qT += rawDt; qN++; qCooldown -= rawDt;
   if (qT < 1.5) return;
@@ -2788,7 +3016,8 @@ function frameBody(now) {
     ui.distNum.textContent = Math.round(Math.hypot(ball.x - shotStart.x, ball.z - shotStart.z));
     ui.distSub.textContent = ball.carry == null ? `Height ${Math.max(0, Math.round(ball.y - H(ball.x, ball.z)))} yd` : `Carry ${Math.round(ball.carry)} yd`;
   } else if (state !== 'flight' && state !== 'settle') ui.dist.hidden = true;
-  renderer.render(scene, camera);
+  if (updateTrees) updateTrees(camera.position);
+  pipe.uTime.value = now / 1000; pipe.render(scene, camera);
 }
 let picking = false;
 {

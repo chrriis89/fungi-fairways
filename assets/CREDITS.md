@@ -26,3 +26,11 @@ Built with `tools/build_osm_hole.py`.
 |------|--------|-------|
 | `faces/*.jpg` | Photos of the golfers, supplied by the game's owner | Not for reuse |
 | `logos/atm.png` | Texas A&M logo, supplied by the game's owner | Registered trademark of Texas A&M University; used for a personal fan character only |
+
+## Trees (`assets/trees/`)
+
+Shared with the Fish On! game.
+
+- Tree models and their impostor views generated with EZ-Tree by Daniel Greenheck (MIT licence)
+- Bark textures: ambientCG (CC0)
+- Leaf and bough textures: Poly Haven (CC0)
